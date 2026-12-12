@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Video Transcriber</title>
+    <style>
+      body {
+        width: 320px;
+        margin: 0;
+        padding: 14px;
+        font-family: Inter, system-ui, sans-serif;
+        background: #1e1f22;
+        color: #f2f3f5;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 8px;
+      }
+      .box {
+        background: #2b2d31;
+        border: 1px solid #3f4147;
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+        font-size: 12px;
+      }
+      .title {
+        font-weight: 600;
+        margin-bottom: 4px;
+        word-break: break-word;
+      }
+      .url {
+        color: #b5bac1;
+        word-break: break-all;
+      }
+      button {
+        width: 100%;
+        padding: 9px 12px;
+        border: none;
+        border-radius: 8px;
+        background: #f0325a;
+        color: #fff;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .status {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #b5bac1;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Video Transcriber</h1>
+    <div class="box">
+      <div id="pageTitle" class="title">Checking active tab...</div>
+      <div id="pageUrl" class="url"></div>
+    </div>
+    <button id="sendBtn" disabled>Send to app</button>
+    <div id="status" class="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

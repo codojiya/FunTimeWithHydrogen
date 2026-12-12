@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Video Transcriber Capture",
+  "version": "0.1.0",
+  "description": "Send YouTube and Instagram links directly to the Video Transcriber desktop app.",
+  "permissions": [
+    "nativeMessaging",
+    "activeTab",
+    "contextMenus",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://youtu.be/*",
+    "*://*.instagram.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Send to Video Transcriber"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

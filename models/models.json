@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "whisper-tiny",
+      "category": "speech",
+      "display_name": "Whisper Tiny",
+      "description": "Fastest speech model for quick drafts and low-RAM laptops.",
+      "source": { "type": "huggingface", "repo": "Systran/faster-whisper-tiny" },
+      "files": [
+        {
+          "name": "model.bin",
+          "url": "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/model.bin",
+          "bytes": 75544618,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "config.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/config.json",
+          "bytes": 2258,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "tokenizer.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/tokenizer.json",
+          "bytes": 2201465,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "vocabulary.txt",
+          "url": "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/vocabulary.txt",
+          "bytes": 460322,
+          "sha256": "",
+          "verify": false
+        }
+      ],
+      "disk_size_mb": 75,
+      "min_ram_gb": 4,
+      "min_vram_gb": 0,
+      "languages": ["en", "hi"],
+      "speed_rating": 5,
+      "accuracy_rating": 2,
+      "tier": "cpu-low"
+    },
+    {
+      "id": "whisper-base",
+      "category": "speech",
+      "display_name": "Whisper Base",
+      "description": "Light and responsive for everyday English and Hindi clips.",
+      "source": { "type": "huggingface", "repo": "Systran/faster-whisper-base" },
+      "files": [
+        {
+          "name": "model.bin",
+          "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/model.bin",
+          "bytes": 145175458,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "config.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/config.json",
+          "bytes": 2258,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "tokenizer.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/tokenizer.json",
+          "bytes": 2201465,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "vocabulary.txt",
+          "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/vocabulary.txt",
+          "bytes": 460322,
+          "sha256": "",
+          "verify": false
+        }
+      ],
+      "disk_size_mb": 145,
+      "min_ram_gb": 4,
+      "min_vram_gb": 0,
+      "languages": ["en", "hi"],
+      "speed_rating": 4,
+      "accuracy_rating": 3,
+      "tier": "cpu-low"
+    },
+    {
+      "id": "whisper-small",
+      "category": "speech",
+      "display_name": "Whisper Small",
+      "description": "Balanced speed and accuracy for English, Hindi, and Hinglish.",
+      "source": { "type": "huggingface", "repo": "Systran/faster-whisper-small" },
+      "files": [
+        {
+          "name": "model.bin",
+          "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/main/model.bin",
+          "bytes": 483677012,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "config.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/main/config.json",
+          "bytes": 2258,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "tokenizer.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/main/tokenizer.json",
+          "bytes": 2201465,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "vocabulary.txt",
+          "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/main/vocabulary.txt",
+          "bytes": 460322,
+          "sha256": "",
+          "verify": false
+        }
+      ],
+      "disk_size_mb": 484,
+      "min_ram_gb": 6,
+      "min_vram_gb": 2,
+      "languages": ["en", "hi"],
+      "speed_rating": 3,
+      "accuracy_rating": 3,
+      "tier": "gpu-4gb"
+    },
+    {
+      "id": "whisper-medium",
+      "category": "speech",
+      "display_name": "Whisper Medium",
+      "description": "High accuracy for mixed Hindi/English and noisy audio.",
+      "source": { "type": "huggingface", "repo": "Systran/faster-whisper-medium" },
+      "files": [
+        {
+          "name": "model.bin",
+          "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/main/model.bin",
+          "bytes": 1528379594,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "config.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/main/config.json",
+          "bytes": 2258,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "tokenizer.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/main/tokenizer.json",
+          "bytes": 2201465,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "vocabulary.txt",
+          "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/main/vocabulary.txt",
+          "bytes": 460322,
+          "sha256": "",
+          "verify": false
+        }
+      ],
+      "disk_size_mb": 1460,
+      "min_ram_gb": 8,
+      "min_vram_gb": 4,
+      "languages": ["en", "hi"],
+      "speed_rating": 2,
+      "accuracy_rating": 4,
+      "tier": "gpu-4gb"
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "category": "speech",
+      "display_name": "Whisper Large v3 Turbo",
+      "description": "Top-tier accuracy with fast turbo decoding on 8 GB+ GPUs.",
+      "source": { "type": "huggingface", "repo": "Systran/faster-whisper-large-v3-turbo" },
+      "files": [
+        {
+          "name": "model.bin",
+          "url": "https://huggingface.co/Systran/faster-whisper-large-v3-turbo/resolve/main/model.bin",
+          "bytes": 1618691952,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "config.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-large-v3-turbo/resolve/main/config.json",
+          "bytes": 2258,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "tokenizer.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-large-v3-turbo/resolve/main/tokenizer.json",
+          "bytes": 2475617,
+          "sha256": "",
+          "verify": false
+        },
+        {
+          "name": "vocabulary.json",
+          "url": "https://huggingface.co/Systran/faster-whisper-large-v3-turbo/resolve/main/vocabulary.json",
+          "bytes": 1074284,
+          "sha256": "",
+          "verify": false
+        }
+      ],
+      "disk_size_mb": 1545,
+      "min_ram_gb": 12,
+      "min_vram_gb": 6,
+      "languages": ["en", "hi"],
+      "speed_rating": 2,
+      "accuracy_rating": 5,
+      "tier": "gpu-8gb"
+    },
+    {
+      "id": "pyannote-3.1",
+      "category": "diarization",
+      "display_name": "Pyannote Speaker Diarization 3.1",
+      "description": "Separates speakers into Person A, Person B, Person C. Requires HF token.",
+      "source": { "type": "huggingface", "repo": "pyannote/speaker-diarization-3.1" },
+      "files": [],
+      "requires_hf_token": true,
+      "disk_size_mb": 180,
+      "min_ram_gb": 6,
+      "min_vram_gb": 2,
+      "languages": ["en", "hi"],
+      "speed_rating": 3,
+      "accuracy_rating": 5,
+      "tier": "gpu-4gb"
+    },
+    {
+      "id": "qwen2.5:1.5b",
+      "category": "summary",
+      "display_name": "Qwen 2.5 Instruct 1.5B",
+      "description": "Compact local LLM for fast summaries on CPU or low-VRAM PCs.",
+      "source": { "type": "ollama", "model": "qwen2.5:1.5b" },
+      "files": [],
+      "disk_size_mb": 986,
+      "min_ram_gb": 4,
+      "min_vram_gb": 0,
+      "languages": ["en", "hi"],
+      "speed_rating": 5,
+      "accuracy_rating": 3,
+      "tier": "cpu-low"
+    },
+    {
+      "id": "qwen2.5:3b",
+      "category": "summary",
+      "display_name": "Qwen 2.5 Instruct 3B",
+      "description": "Sweet spot for 4 GB VRAM GPUs with strong English & Hindi summaries.",
+      "source": { "type": "ollama", "model": "qwen2.5:3b" },
+      "files": [],
+      "disk_size_mb": 1930,
+      "min_ram_gb": 8,
+      "min_vram_gb": 3,
+      "languages": ["en", "hi"],
+      "speed_rating": 4,
+      "accuracy_rating": 4,
+      "tier": "gpu-4gb"
+    },
+    {
+      "id": "qwen2.5:7b",
+      "category": "summary",
+      "display_name": "Qwen 2.5 Instruct 7B",
+      "description": "Best local summary quality for 8 GB+ GPUs and 16 GB+ RAM.",
+      "source": { "type": "ollama", "model": "qwen2.5:7b" },
+      "files": [],
+      "disk_size_mb": 4700,
+      "min_ram_gb": 16,
+      "min_vram_gb": 6,
+      "languages": ["en", "hi"],
+      "speed_rating": 2,
+      "accuracy_rating": 5,
+      "tier": "gpu-8gb"
+    }
+  ]
+}

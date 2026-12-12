@@ -1,0 +1,47 @@
+# Dependencies & build environments
+node_modules/
+dist/
+src-tauri/target/
+bridge/target/
+.build-py311/
+sidecar-py/build/
+sidecar-py/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+tsconfig.tsbuildinfo
+
+# Generated binaries & archives
+*.exe
+*.dll
+*.zip
+*.msi
+*.nsis
+checksums.txt
+!src-tauri/icons/*
+
+# Downloaded models, runtime artifacts & temp media
+*.partial
+*.part
+*.ytdl
+*.bin
+*.onnx
+*.wav
+*.mp4
+*.webm
+models/*/
+runtime/*/
+
+# Local databases, logs & credentials
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+*.log
+cookies.txt
+*cookies*.txt
+.env
+.env.*
+*.pem
+*.key
+ipc.json

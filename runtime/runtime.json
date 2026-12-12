@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "id": "python-embed-3.11",
+      "display_name": "Managed Python 3.11 Runtime",
+      "version": "3.11.9",
+      "platform": "windows",
+      "arch": "x64",
+      "url": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip",
+      "expected_bytes": 11000000,
+      "sha256": "",
+      "verify": false,
+      "install_subdir": "engine",
+      "entry_binary": "python.exe",
+      "license": "PSF-2.0"
+    },
+    {
+      "id": "ffmpeg-win64",
+      "display_name": "FFmpeg Audio Engine",
+      "version": "7.1",
+      "platform": "windows",
+      "arch": "x64",
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip",
+      "expected_bytes": 45000000,
+      "sha256": "",
+      "verify": false,
+      "install_subdir": "ffmpeg",
+      "entry_binary": "ffmpeg.exe",
+      "license": "LGPL-2.1-or-later"
+    }
+  ]
+}

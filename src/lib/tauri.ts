@@ -54,7 +54,10 @@ export const api = {
   getJobs: (params?: { search?: string; platform?: string; language?: string; sort?: string }) =>
     call<Job[]>('get_jobs', params ?? {}),
   getJobDetail: (jobId: string) => call<JobDetail>('get_job_detail', { jobId }),
-  deleteJobs: (jobIds: string[]) => call<void>('delete_jobs', { jobIds }),
+  deleteJobs: (jobIds: string[], deleteFiles = true) =>
+    call<void>('delete_jobs', { jobIds, deleteFiles }),
+  renameJob: (jobId: string, title: string) =>
+    call<void>('rename_job', { jobId, title }),
   openJobFolder: (folderPath: string) => call<void>('open_job_folder', { folderPath }),
   getCalendarSummary: (year: number, month: number) =>
     call<CalendarDaySummary[]>('get_calendar_summary', { year, month }),
@@ -73,6 +76,7 @@ export const api = {
   pauseModelDownload: (modelId: string) => call<void>('pause_model_download', { modelId }),
   cancelModelDownload: (modelId: string) => call<void>('cancel_model_download', { modelId }),
   setActiveModel: (modelId: string) => call<void>('set_active_model', { modelId }),
+  deleteModel: (modelId: string) => call<void>('delete_model', { modelId }),
   checkOllamaStatus: () => call<{ running: boolean; models: string[] }>('check_ollama_status'),
 
   // Credentials

@@ -1,0 +1,14 @@
+flowchart TB
+    User[Desktop User] --> UI[React 18 + TypeScript]
+    Browser[Manifest V3 Extension] --> Bridge[Native Messaging Bridge]
+    Bridge -->|Localhost IPC + Token| Rust[Rust Orchestration]
+    UI <-->|Tauri 2 IPC & Events| Rust
+    Rust <--> DB[(SQLite WAL)]
+    Rust <-->|JSONL Stdin/Stdout| Python[Python Inference Sidecar]
+    Python --> yt[yt-dlp]
+    Python --> ff[FFmpeg]
+    Python --> fw[faster-whisper / CTranslate2]
+    Python --> py[Pyannote 3.1]
+    Rust --> ol[Ollama Local LLM]
+    fw --> hw[CPU INT8 / NVIDIA CUDA]
+    Python <--> fs[(Local Models & Outputs)]

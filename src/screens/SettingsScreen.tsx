@@ -1,504 +1,649 @@
-import { useEffect, useState } from 'react';
-import * as Switch from '@radix-ui/react-switch';
+import { useEffect, useState, type ReactNode } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
-import { ShieldCheck, Trash2, Globe, Check, FolderOpen } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Badge';
-import { ConfirmDeleteAllModal } from '@/components/ui/Dialog';
+import { FolderOpen, Trash2, Volume2 } from 'lucide-react';
 import { api, isTauri } from '@/lib/tauri';
-import { useAppStore } from '@/store/useAppStore';
-import type { AppSettings, BrowserStatus } from '@/types';
+import { playSound } from '@/lib/sound';
+import { useAppStore, type TranscriptTextSize } from '@/store/useAppStore';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/Dialog';
+import { Switch } from '@/components/ui/Switch';
+import type { AppSettings, BrowserStatus, HardwareInfo, ThemeMode } from '@/types';
 
-type SectionId =
+type SettingsSection =
+  | 'general'
   | 'transcription'
-  | 'summary'
   | 'speakers'
+  | 'summaries'
   | 'storage'
   | 'browser'
-  | 'privacy'
   | 'appearance'
+  | 'privacy'
+  | 'advanced'
   | 'about';
 
-const SECTIONS: { id: SectionId; label: string }[] = [
+const SECTIONS: Array<{ id: SettingsSection; label: string }> = [
+  { id: 'general', label: 'General' },
   { id: 'transcription', label: 'Transcription' },
-  { id: 'summary', label: 'Summary' },
   { id: 'speakers', label: 'Speakers' },
+  { id: 'summaries', label: 'Summaries' },
   { id: 'storage', label: 'Storage' },
-  { id: 'browser', label: 'Browser' },
-  { id: 'privacy', label: 'Privacy' },
+  { id: 'browser', label: 'Browser integration' },
   { id: 'appearance', label: 'Appearance' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'advanced', label: 'Advanced' },
   { id: 'about', label: 'About' },
 ];
 
+function SettingRow({
+  label,
+  description,
+  control,
+}: {
+  label: string;
+  description?: string;
+  control: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-6 py-3.5">
+      <div className="min-w-0 flex-1">
+        <div className="text-[15.5px] font-medium text-primary">{label}</div>
+        {description && (
+          <div className="mt-0.5 text-[13.5px] text-secondary leading-snug">{description}</div>
+        )}
+      </div>
+      <div className="shrink-0">{control}</div>
+    </div>
+  );
+}
+
 export function SettingsScreen({
   settings,
-  onSave,
+  hardware,
+  onSettingsSaved,
 }: {
   settings: AppSettings;
-  onSave: (updated: AppSettings) => Promise<void>;
+  hardware: HardwareInfo | null;
+  onSettingsSaved: (next: AppSettings) => void;
 }) {
-  const [section, setSection] = useState<SectionId>('transcription');
+  const setScreen = useAppStore((s) => s.setScreen);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const setReduceMotion = useAppStore((s) => s.setReduceMotion);
+  const soundEnabled = useAppStore((s) => s.soundEnabled);
+  const setSoundEnabled = useAppStore((s) => s.setSoundEnabled);
+  const soundVolume = useAppStore((s) => s.soundVolume);
+  const setSoundVolume = useAppStore((s) => s.setSoundVolume);
+  const transcriptTextSize = useAppStore((s) => s.transcriptTextSize);
+  const setTranscriptTextSize = useAppStore((s) => s.setTranscriptTextSize);
+  const addToast = useAppStore((s) => s.addToast);
+
+  const [section, setSection] = useState<SettingsSection>('general');
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [browsers, setBrowsers] = useState<BrowserStatus[]>([]);
-  const [extensionId, setExtensionId] = useState('');
-  const [deleteModal, setDeleteModal] = useState(false);
-
-  const addToast = useAppStore((s) => s.addToast);
-  const setTheme = useAppStore((s) => s.setTheme);
+  const [extIds, setExtIds] = useState<Record<string, string>>({
+    chrome: '',
+    edge: '',
+    brave: '',
+  });
+  const [runtimeInfo, setRuntimeInfo] = useState<{
+    runtime_dir: string;
+    ffmpeg_path: string | null;
+  } | null>(null);
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
 
   useEffect(() => {
-    if (section === 'browser' && isTauri()) {
-      api.getBrowserStatuses().then(setBrowsers).catch(() => {});
-    }
-  }, [section]);
+    if (!isTauri()) return;
+    void api.getBrowserStatuses().then(setBrowsers).catch(() => {});
+    void api
+      .getRuntimeStatus()
+      .then((rt) => setRuntimeInfo({ runtime_dir: rt.runtime_dir, ffmpeg_path: rt.ffmpeg_path }))
+      .catch(() => {});
+  }, []);
 
-  const update = async (patch: Partial<AppSettings>) => {
-    const next = { ...draft, ...patch };
+  const updateSetting = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    const next = { ...draft, [key]: value };
     setDraft(next);
-    if (patch.theme) {
-      setTheme(patch.theme);
+    if (key === 'theme') setTheme(value as ThemeMode);
+    if (key === 'reduce_motion') setReduceMotion(Boolean(value));
+
+    try {
+      await api.saveSettings(next);
+      onSettingsSaved(next);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Could not save setting', description: String(err) });
     }
-    await onSave(next);
-    addToast({ type: 'success', title: 'Settings saved' });
   };
 
-  const pickFolder = async (field: 'output_folder' | 'models_folder') => {
-    if (!isTauri()) return;
-    const chosen = await open({
-      directory: true,
-      multiple: false,
-      defaultPath: draft[field] || undefined,
-      title: field === 'models_folder' ? 'Select Models Folder' : 'Select Transcripts Output Folder',
-    });
-    if (typeof chosen === 'string' && chosen.trim()) {
-      await update({ [field]: chosen.trim() });
+  const pickFolder = async (key: 'output_folder' | 'models_folder') => {
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (typeof selected === 'string' && selected) {
+        await updateSetting(key, selected);
+        playSound('activate');
+      }
+    } catch {
+      // Cancelled
     }
   };
 
   const pickCookiesFile = async () => {
-    if (!isTauri()) return;
-    const chosen = await open({
-      directory: false,
-      multiple: false,
-      filters: [{ name: 'Cookies file', extensions: ['txt'] }],
-      title: 'Select Instagram cookies.txt file',
-    });
-    if (typeof chosen === 'string' && chosen.trim()) {
-      await update({ instagram_cookies_file: chosen.trim() });
+    try {
+      const selected = await open({
+        multiple: false,
+        filters: [{ name: 'Cookies file', extensions: ['txt'] }],
+      });
+      if (typeof selected === 'string' && selected) {
+        await updateSetting('instagram_cookies_file', selected);
+        playSound('activate');
+      }
+    } catch {
+      // Cancelled
     }
   };
 
   return (
-    <div className="flex h-full">
-      <aside className="w-52 shrink-0 bg-sidebar border-r border-border p-3 space-y-0.5">
-        <h1 className="text-[14px] font-semibold text-primary px-2.5 pb-2">Settings</h1>
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => setSection(s.id)}
-            className={`w-full text-left px-2.5 h-8 rounded-md text-[13px] font-medium transition-colors ${
-              section === s.id
-                ? 'bg-selected text-primary'
-                : 'text-secondary hover:text-primary hover:bg-hover'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </aside>
+    <div className="mx-auto max-w-[960px] px-8 py-9 space-y-6">
+      <h1 className="text-[29px] font-semibold tracking-[-0.015em] text-primary">Settings</h1>
 
-      <div className="flex-1 overflow-y-auto p-6 max-w-3xl space-y-6">
-        {section === 'transcription' && (
-          <Card className="p-5 space-y-5">
-            <h2 className="text-[16px] font-semibold text-primary">Transcription</h2>
-
-            <SettingRow
-              title="Default language"
-              desc="Auto detects English, Hindi, and Hinglish automatically."
-            >
-              <select
-                value={draft.language}
-                onChange={(e) =>
-                  update({ language: e.target.value as AppSettings['language'] })
-                }
-                className="h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary"
+      <div className="grid grid-cols-1 md:grid-cols-[210px_1fr] gap-8 items-start">
+        {/* Category Navigation */}
+        <nav aria-label="Settings categories" className="space-y-0.5">
+          {SECTIONS.map((s) => {
+            const active = section === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSection(s.id)}
+                className={`flex h-9 w-full items-center rounded-[8px] px-3 text-left text-[14px] font-medium transition-colors duration-100 ${
+                  active
+                    ? 'bg-selected text-primary'
+                    : 'text-secondary hover:bg-hover hover:text-primary'
+                }`}
               >
-                <option value="auto">Auto (English / Hindi / Hinglish)</option>
-                <option value="en">English</option>
-                <option value="hi">Hindi</option>
-              </select>
-            </SettingRow>
+                {s.label}
+              </button>
+            );
+          })}
+        </nav>
 
-            <SettingRow
-              title="Compute device"
-              desc="Use NVIDIA CUDA GPU when available or force CPU."
-            >
-              <select
-                value={draft.compute_device}
-                onChange={(e) =>
-                  update({ compute_device: e.target.value as AppSettings['compute_device'] })
+        {/* Preferences Workspace */}
+        <div className="min-w-0 rounded-[10px] border border-border bg-surface px-6 py-2 divide-y divide-border">
+          {section === 'general' && (
+            <>
+              <SettingRow
+                label="Watch clipboard for links"
+                description="Offer to queue YouTube or Instagram links when copied."
+                control={
+                  <Switch
+                    checked={draft.clipboard_watcher}
+                    onCheckedChange={(v) => void updateSetting('clipboard_watcher', v)}
+                    ariaLabel="Watch clipboard for links"
+                  />
                 }
-                className="h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary"
-              >
-                <option value="auto">Auto (Recommended)</option>
-                <option value="cuda">NVIDIA CUDA</option>
-                <option value="cpu">CPU Only</option>
-              </select>
-            </SettingRow>
-
-            <SettingRow
-              title="Clipboard watcher"
-              desc="Reads text only when enabled. Never sends clipboard contents anywhere."
-            >
-              <ToggleSwitch
-                checked={draft.clipboard_watcher}
-                onCheckedChange={(v) => update({ clipboard_watcher: v })}
-                label="Toggle clipboard watcher"
               />
-            </SettingRow>
-          </Card>
-        )}
-
-        {section === 'summary' && (
-          <Card className="p-5 space-y-5">
-            <h2 className="text-[16px] font-semibold text-primary">Summary (Ollama)</h2>
-
-            <SettingRow
-              title="Enable local summary"
-              desc="Optional. Turn off if you only want transcripts to paste into ChatGPT/Claude."
-            >
-              <ToggleSwitch
-                checked={draft.summary_enabled}
-                onCheckedChange={(v) => update({ summary_enabled: v })}
-                label="Toggle local summary"
-              />
-            </SettingRow>
-
-            <div className="space-y-2">
-              <div className="text-[13px] font-medium text-primary">Summary prompt</div>
-              <textarea
-                rows={4}
-                value={draft.summary_prompt}
-                onChange={(e) => setDraft({ ...draft, summary_prompt: e.target.value })}
-                onBlur={() => update({ summary_prompt: draft.summary_prompt })}
-                className="w-full p-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary"
-              />
-            </div>
-          </Card>
-        )}
-
-        {section === 'speakers' && (
-          <Card className="p-5 space-y-5">
-            <h2 className="text-[16px] font-semibold text-primary">Speaker Diarization</h2>
-            <SettingRow
-              title="Enable speaker detection"
-              desc="Label speakers as Person A, Person B, Person C using Pyannote 3.1."
-            >
-              <ToggleSwitch
-                checked={draft.diarization_enabled}
-                onCheckedChange={(v) => update({ diarization_enabled: v })}
-                label="Toggle speaker detection"
-              />
-            </SettingRow>
-          </Card>
-        )}
-
-        {section === 'storage' && (
-          <Card className="p-5 space-y-5">
-            <h2 className="text-[16px] font-semibold text-primary">Storage &amp; Drives</h2>
-
-            <div className="space-y-1.5">
-              <div className="text-[13px] font-medium text-primary">Models download folder</div>
-              <p className="text-[12px] text-muted">
-                Choose any drive (e.g., D: or E:) for Whisper models so C: drive stays free.
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={draft.models_folder}
-                  onChange={(e) => setDraft({ ...draft, models_folder: e.target.value })}
-                  onBlur={() => update({ models_folder: draft.models_folder })}
-                  className="flex-1 h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary font-mono"
-                />
-                <Button variant="secondary" onClick={() => pickFolder('models_folder')}>
-                  <FolderOpen className="w-4 h-4" />
-                  Browse...
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[13px] font-medium text-primary">Transcripts output folder</div>
-              <p className="text-[12px] text-muted">
-                Where finished transcripts, summaries, and subtitles are saved.
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={draft.output_folder}
-                  onChange={(e) => setDraft({ ...draft, output_folder: e.target.value })}
-                  onBlur={() => update({ output_folder: draft.output_folder })}
-                  className="flex-1 h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary font-mono"
-                />
-                <Button variant="secondary" onClick={() => pickFolder('output_folder')}>
-                  <FolderOpen className="w-4 h-4" />
-                  Browse...
-                </Button>
-              </div>
-            </div>
-
-            <SettingRow
-              title="Keep original downloaded media"
-              desc="Off by default to save disk space after audio normalization."
-            >
-              <ToggleSwitch
-                checked={draft.keep_originals}
-                onCheckedChange={(v) => update({ keep_originals: v })}
-                label="Keep original media"
-              />
-            </SettingRow>
-
-            <SettingRow
-              title="Instagram cookie source"
-              desc="Firefox works directly. Chrome/Edge/Brave on Windows require cookies.txt below due to DPAPI encryption."
-            >
-              <select
-                value={draft.instagram_cookie_source}
-                onChange={(e) =>
-                  update({
-                    instagram_cookie_source: e.target.value as AppSettings['instagram_cookie_source'],
-                  })
+              <SettingRow
+                label="Keep downloaded videos"
+                description="Save the original video alongside your transcript."
+                control={
+                  <Switch
+                    checked={draft.keep_originals}
+                    onCheckedChange={(v) => void updateSetting('keep_originals', v)}
+                    ariaLabel="Keep downloaded videos"
+                  />
                 }
-                className="h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary"
-              >
-                <option value="none">None (Public only)</option>
-                <option value="firefox">Firefox (Recommended)</option>
-                <option value="chrome">Chrome</option>
-                <option value="edge">Edge</option>
-                <option value="brave">Brave</option>
-              </select>
-            </SettingRow>
+              />
+              <SettingRow
+                label="Check for updates"
+                description="Notify when a newer version is available."
+                control={
+                  <Switch
+                    checked={draft.check_updates}
+                    onCheckedChange={(v) => void updateSetting('check_updates', v)}
+                    ariaLabel="Check for updates"
+                  />
+                }
+              />
+            </>
+          )}
 
-            <div className="space-y-1.5">
-              <div className="text-[13px] font-medium text-primary">
-                Instagram cookies.txt file (Recommended for Chrome/Edge/Brave)
-              </div>
-              <p className="text-[12px] text-muted">
-                Export once using a browser extension like &ldquo;Get cookies.txt LOCALLY&rdquo;. Never locks while browser is open.
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={draft.instagram_cookies_file}
-                  onChange={(e) => setDraft({ ...draft, instagram_cookies_file: e.target.value })}
-                  onBlur={() => update({ instagram_cookies_file: draft.instagram_cookies_file })}
-                  placeholder="Optional: E:\path\to\cookies.txt"
-                  className="flex-1 h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary font-mono"
+          {section === 'transcription' && (
+            <>
+              <SettingRow
+                label="Speech language"
+                description="Choose auto-detect or lock transcription to English or Hindi."
+                control={
+                  <select
+                    value={draft.language}
+                    onChange={(e) =>
+                      void updateSetting('language', e.target.value as AppSettings['language'])
+                    }
+                    className="h-9 w-44 rounded-[8px] border border-border bg-canvas px-3 text-[13.5px] text-primary focus:border-accent focus:outline-none"
+                  >
+                    <option value="auto">Auto-detect</option>
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                  </select>
+                }
+              />
+              <SettingRow
+                label="Quality vs. speed"
+                description="Balanced works best for most videos."
+                control={
+                  <div className="inline-flex rounded-[8px] border border-border bg-canvas p-0.5">
+                    {(['fast', 'balanced', 'accurate'] as const).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => void updateSetting('speed_profile', p)}
+                        className={`rounded-[6px] px-3 py-1 text-[13px] font-medium capitalize transition-colors ${
+                          draft.speed_profile === p
+                            ? 'bg-selected text-primary'
+                            : 'text-secondary hover:text-primary'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                }
+              />
+            </>
+          )}
+
+          {section === 'speakers' && (
+            <SettingRow
+              label="Identify speakers"
+              description="Separate different voices into labeled speakers when available."
+              control={
+                <Switch
+                  checked={draft.diarization_enabled}
+                  onCheckedChange={(v) => void updateSetting('diarization_enabled', v)}
+                  ariaLabel="Identify speakers"
                 />
-                <Button variant="secondary" onClick={pickCookiesFile}>
-                  <FolderOpen className="w-4 h-4" />
-                  Browse...
-                </Button>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {section === 'browser' && (
-          <Card className="p-5 space-y-4">
-            <h2 className="text-[16px] font-semibold text-primary">Connect Browsers</h2>
-            <p className="text-[13px] text-secondary">
-              Load the unpacked extension from the <code className="text-primary">extension/</code> folder in Developer Mode, paste its Extension ID below, and connect your browser.
-            </p>
-            <input
-              type="text"
-              value={extensionId}
-              onChange={(e) => setExtensionId(e.target.value)}
-              placeholder="Extension ID (32 characters from chrome://extensions)"
-              className="w-full h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary font-mono"
+              }
             />
-            <div className="space-y-2">
-              {browsers.map((b) => (
-                <div
-                  key={b.browser}
-                  className="flex items-center justify-between p-3 rounded-lg bg-canvas border border-border"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Globe className="w-4 h-4 text-accent" />
-                    <span className="capitalize font-medium text-primary text-[13px]">
-                      {b.browser}
-                    </span>
-                    {b.connected && (
-                      <Chip tone="success">
-                        <Check className="w-3 h-3" /> Connected
-                      </Chip>
-                    )}
-                  </div>
-                  {b.connected ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={async () => {
-                        await api.disconnectBrowser(b.browser);
-                        setBrowsers(await api.getBrowserStatuses());
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      onClick={async () => {
-                        await api.connectBrowser(b.browser, extensionId);
-                        setBrowsers(await api.getBrowserStatuses());
-                      }}
-                    >
-                      Connect
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
+          )}
 
-        {section === 'privacy' && (
-          <div className="space-y-5">
-            <Card className="p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-success" />
-                <h2 className="text-[16px] font-semibold text-primary">Network Activity</h2>
-              </div>
-              <p className="text-[13px] text-secondary">
-                Zero telemetry, zero cloud AI, zero analytics. Only the connections below are ever made:
-              </p>
-              <div className="divide-y divide-border border border-border rounded-lg bg-canvas">
-                {[
-                  ['YouTube & Instagram', 'Media download via yt-dlp when you submit a link'],
-                  ['Hugging Face', 'One-time model downloads in Model Hub'],
-                  ['Ollama (127.0.0.1:11434)', 'Local only — AI summarization on your PC'],
-                  ['GitHub Releases', 'Optional update check (can be disabled)'],
-                ].map(([name, desc]) => (
-                  <div key={name} className="flex items-center justify-between p-3 gap-4">
-                    <div>
-                      <div className="text-[13px] font-medium text-primary">{name}</div>
-                      <div className="text-[12px] text-muted">{desc}</div>
-                    </div>
-                    <Chip tone="success">Local / User-initiated</Chip>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <Card className="p-5 border-danger/40 space-y-3">
-              <h3 className="text-[15px] font-semibold text-danger">Danger Zone</h3>
-              <p className="text-[13px] text-secondary">
-                Delete your local database, all transcripts, and downloaded models.
-              </p>
-              <Button variant="danger" onClick={() => setDeleteModal(true)}>
-                <Trash2 className="w-4 h-4" />
-                Delete all data
-              </Button>
-            </Card>
-          </div>
-        )}
-
-        {section === 'appearance' && (
-          <Card className="p-5 space-y-5">
-            <h2 className="text-[16px] font-semibold text-primary">Appearance</h2>
-            <SettingRow title="Theme" desc="Switch between Dark and Light mode.">
-              <select
-                value={draft.theme}
-                onChange={(e) =>
-                  update({ theme: e.target.value as AppSettings['theme'] })
+          {section === 'summaries' && (
+            <>
+              <SettingRow
+                label="Generate local summaries"
+                description="Create a structured summary after each transcription using Ollama."
+                control={
+                  <Switch
+                    checked={draft.summary_enabled}
+                    onCheckedChange={(v) => void updateSetting('summary_enabled', v)}
+                    ariaLabel="Generate local summaries"
+                  />
                 }
-                className="h-9 px-3 rounded-md bg-canvas border border-border-strong text-[13px] text-primary"
-              >
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-              </select>
-            </SettingRow>
-            <SettingRow
-              title="Reduce motion"
-              desc="Minimize animations across all screens."
-            >
-              <ToggleSwitch
-                checked={draft.reduce_motion}
-                onCheckedChange={(v) => update({ reduce_motion: v })}
-                label="Reduce motion"
               />
-            </SettingRow>
-          </Card>
-        )}
+              <div className="py-4 space-y-2">
+                <div className="text-[14.5px] font-medium text-primary">Custom summary prompt</div>
+                <textarea
+                  rows={3}
+                  value={draft.summary_prompt}
+                  onChange={(e) => setDraft({ ...draft, summary_prompt: e.target.value })}
+                  onBlur={() => void updateSetting('summary_prompt', draft.summary_prompt)}
+                  placeholder="Optional instructions for how summaries should be written..."
+                  className="w-full rounded-[8px] border border-border bg-canvas p-3 text-[13.5px] text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+                />
+              </div>
+            </>
+          )}
 
-        {section === 'about' && (
-          <Card className="p-5 space-y-3">
-            <h2 className="text-[16px] font-semibold text-primary">Video Transcriber v0.1.0</h2>
-            <p className="text-[13px] text-secondary">
-              Built with Tauri 2, React, Rust, faster-whisper, pyannote.audio, and Ollama.
-            </p>
-            <p className="text-[12px] text-muted">
-              Process only content you own or have permission to use. Speaker labels are not identity.
-            </p>
-          </Card>
-        )}
+          {section === 'storage' && (
+            <>
+              <SettingRow
+                label="Transcripts folder"
+                description={draft.output_folder || 'Default Documents folder'}
+                control={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void pickFolder('output_folder')}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>Choose</span>
+                  </Button>
+                }
+              />
+              <SettingRow
+                label="Models folder"
+                description={draft.models_folder || 'Default application data folder'}
+                control={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void pickFolder('models_folder')}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>Choose</span>
+                  </Button>
+                }
+              />
+              <SettingRow
+                label="Instagram browser cookies"
+                description="Used only if an Instagram video requires login."
+                control={
+                  <select
+                    value={draft.instagram_cookie_source}
+                    onChange={(e) =>
+                      void updateSetting(
+                        'instagram_cookie_source',
+                        e.target.value as AppSettings['instagram_cookie_source']
+                      )
+                    }
+                    className="h-9 w-40 rounded-[8px] border border-border bg-canvas px-3 text-[13.5px] text-primary focus:border-accent focus:outline-none"
+                  >
+                    <option value="none">None</option>
+                    <option value="chrome">Chrome</option>
+                    <option value="edge">Edge</option>
+                    <option value="brave">Brave</option>
+                    <option value="firefox">Firefox</option>
+                  </select>
+                }
+              />
+              <SettingRow
+                label="Instagram cookies file"
+                description={draft.instagram_cookies_file || 'Optional exported cookies.txt file'}
+                control={
+                  <Button variant="secondary" size="sm" onClick={() => void pickCookiesFile()}>
+                    Select file
+                  </Button>
+                }
+              />
+            </>
+          )}
+
+          {section === 'browser' && (
+            <div className="py-4 space-y-4">
+              <div className="text-[13.5px] text-secondary">
+                Connect your browser extension to send YouTube and Instagram links directly to Transcribo.
+              </div>
+              {(['chrome', 'edge', 'brave'] as const).map((b) => {
+                const status = browsers.find((x) => x.browser === b);
+                const connected = status?.connected ?? false;
+                return (
+                  <div
+                    key={b}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-canvas px-3.5 py-3"
+                  >
+                    <span className="text-[14.5px] font-medium capitalize text-primary">{b}</span>
+                    <div className="flex items-center gap-2">
+                      {!connected ? (
+                        <>
+                          <input
+                            type="text"
+                            value={extIds[b] ?? ''}
+                            onChange={(e) =>
+                              setExtIds((prev) => ({ ...prev, [b]: e.target.value }))
+                            }
+                            placeholder="Extension ID"
+                            className="h-8 w-48 rounded-[6px] border border-border bg-surface px-2.5 text-[13px] text-primary focus:border-accent focus:outline-none"
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              const id = (extIds[b] ?? '').trim();
+                              if (!id) return;
+                              void api
+                                .connectBrowser(b, id)
+                                .then(() => api.getBrowserStatuses().then(setBrowsers))
+                                .catch((err) =>
+                                  addToast({ type: 'error', title: String(err) })
+                                );
+                            }}
+                          >
+                            Connect
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            void api
+                              .disconnectBrowser(b)
+                              .then(() => api.getBrowserStatuses().then(setBrowsers));
+                          }}
+                        >
+                          Disconnect
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {section === 'appearance' && (
+            <>
+              <div className="py-4 space-y-3">
+                <div className="text-[14.5px] font-medium text-primary">Theme</div>
+                <div className="grid grid-cols-3 gap-3">
+                  {(
+                    [
+                      { id: 'system', label: 'System', bg: 'linear-gradient(135deg, #FAF9F7 50%, #17181A 50%)' },
+                      { id: 'light', label: 'Light', bg: '#FAF9F7' },
+                      { id: 'dark', label: 'Dark', bg: '#17181A' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = draft.theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => void updateSetting('theme', opt.id)}
+                        className={`rounded-[10px] border p-2.5 text-left transition-colors ${
+                          active
+                            ? 'border-accent bg-accent-subtle'
+                            : 'border-border bg-canvas hover:bg-hover'
+                        }`}
+                      >
+                        <div
+                          className="h-12 w-full rounded-[6px] border border-border"
+                          style={{ background: opt.bg }}
+                        />
+                        <div className="mt-2 text-[13.5px] font-medium text-primary">
+                          {opt.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <SettingRow
+                label="Transcript text size"
+                description="Adjust reading size inside the transcript workspace."
+                control={
+                  <div className="inline-flex rounded-[8px] border border-border bg-canvas p-0.5">
+                    {(
+                      [
+                        ['sm', 'Small'],
+                        ['md', 'Medium'],
+                        ['lg', 'Large'],
+                      ] as Array<[TranscriptTextSize, string]>
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setTranscriptTextSize(id);
+                          playSound('activate');
+                        }}
+                        className={`rounded-[6px] px-3 py-1 text-[13px] font-medium transition-colors ${
+                          transcriptTextSize === id
+                            ? 'bg-selected text-primary'
+                            : 'text-secondary hover:text-primary'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                }
+              />
+
+              <SettingRow
+                label="Interface sounds"
+                description="Subtle audio feedback when transcriptions start or finish."
+                control={
+                  <Switch
+                    checked={soundEnabled}
+                    onCheckedChange={(v) => {
+                      setSoundEnabled(v);
+                      if (v) setTimeout(() => playSound('activate'), 20);
+                    }}
+                    ariaLabel="Interface sounds"
+                  />
+                }
+              />
+
+              {soundEnabled && (
+                <SettingRow
+                  label="Sound volume"
+                  control={
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2 w-40">
+                        <Volume2 className="h-4 w-4 text-muted shrink-0" />
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          value={soundVolume}
+                          aria-label="Sound volume"
+                          onChange={(e) => setSoundVolume(Number(e.target.value))}
+                          onMouseUp={() => playSound('complete')}
+                          className="w-full accent-[var(--accent)]"
+                        />
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => playSound('complete')}
+                      >
+                        Preview
+                      </Button>
+                    </div>
+                  }
+                />
+              )}
+
+              <SettingRow
+                label="Reduce motion"
+                description="Minimize interface transitions and character movement."
+                control={
+                  <Switch
+                    checked={draft.reduce_motion}
+                    onCheckedChange={(v) => void updateSetting('reduce_motion', v)}
+                    ariaLabel="Reduce motion"
+                  />
+                }
+              />
+            </>
+          )}
+
+          {section === 'privacy' && (
+            <>
+              <SettingRow
+                label="Local processing"
+                description="All speech recognition and speaker separation run locally on your computer."
+                control={<span className="text-[13px] text-success font-medium">Active</span>}
+              />
+              <SettingRow
+                label="Delete all application data"
+                description="Remove all saved transcription history and settings from this computer."
+                control={
+                  <Button variant="danger" size="sm" onClick={() => setDeleteAllOpen(true)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Clear all data</span>
+                  </Button>
+                }
+              />
+            </>
+          )}
+
+          {section === 'advanced' && (
+            <>
+              <SettingRow
+                label="Processing device"
+                description={
+                  hardware?.gpu_name
+                    ? `${hardware.gpu_name} (${hardware.vram_gb.toFixed(1)} GB VRAM)`
+                    : hardware?.cpu_name || 'CPU'
+                }
+                control={
+                  <select
+                    value={draft.compute_device}
+                    onChange={(e) =>
+                      void updateSetting(
+                        'compute_device',
+                        e.target.value as AppSettings['compute_device']
+                      )
+                    }
+                    className="h-9 w-40 rounded-[8px] border border-border bg-canvas px-3 text-[13.5px] text-primary focus:border-accent focus:outline-none"
+                  >
+                    <option value="auto">Automatic</option>
+                    <option value="cuda">GPU (CUDA)</option>
+                    <option value="cpu">CPU only</option>
+                  </select>
+                }
+              />
+              <SettingRow
+                label="Runtime directory"
+                description={runtimeInfo?.runtime_dir || 'Local application runtime'}
+                control={
+                  <Button variant="secondary" size="sm" onClick={() => setScreen('help')}>
+                    Diagnostics
+                  </Button>
+                }
+              />
+              <SettingRow
+                label="FFmpeg binary"
+                description={runtimeInfo?.ffmpeg_path || 'Not detected'}
+                control={
+                  <Button variant="ghost" size="sm" onClick={() => void api.openLogsFolder()}>
+                    Open logs
+                  </Button>
+                }
+              />
+            </>
+          )}
+
+          {section === 'about' && (
+            <div className="py-5 space-y-2">
+              <div className="text-[16px] font-semibold text-primary">Transcribo</div>
+              <div className="text-[13.5px] text-secondary">Version 0.1.0</div>
+              <p className="text-[13.5px] text-muted leading-relaxed">
+                Local-first desktop transcription for YouTube and Instagram videos.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
-      <ConfirmDeleteAllModal
-        open={deleteModal}
-        onOpenChange={setDeleteModal}
-        onConfirm={async () => {
-          await api.deleteAllData();
-          addToast({ type: 'info', title: 'All local data deleted' });
+      <ConfirmDialog
+        open={deleteAllOpen}
+        onOpenChange={setDeleteAllOpen}
+        title="Delete all data?"
+        description="This removes all transcription history and resets your preferences. Downloaded models are kept."
+        confirmLabel="Delete all"
+        destructive
+        onConfirm={() => {
+          void api.deleteAllData().then(() => {
+            playSound('delete');
+            addToast({ type: 'success', title: 'Application data cleared' });
+          });
         }}
       />
     </div>
-  );
-}
-
-function SettingRow({
-  title,
-  desc,
-  children,
-}: {
-  title: string;
-  desc: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <div className="text-[13.5px] font-medium text-primary">{title}</div>
-        <div className="text-[12px] text-muted">{desc}</div>
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
-  );
-}
-
-function ToggleSwitch({
-  checked,
-  onCheckedChange,
-  label,
-}: {
-  checked: boolean;
-  onCheckedChange: (val: boolean) => void;
-  label: string;
-}) {
-  return (
-    <Switch.Root
-      checked={checked}
-      onCheckedChange={onCheckedChange}
-      aria-label={label}
-      className="w-10 h-5 rounded-full bg-canvas border border-border-strong data-[state=checked]:bg-accent data-[state=checked]:border-accent transition-colors relative"
-    >
-      <Switch.Thumb className="block w-3.5 h-3.5 rounded-full bg-white transition-transform translate-x-0.5 data-[state=checked]:translate-x-[21px]" />
-    </Switch.Root>
   );
 }

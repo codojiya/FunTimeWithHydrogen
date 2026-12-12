@@ -1,0 +1,6 @@
+flowchart LR
+    Tab[YouTube / Instagram Tab] --> Ext[Manifest V3 Extension]
+    Ext -->|Native Messaging| Host[videotranscriber-bridge.exe]
+    Host -->|127.0.0.1 + ipc.json| App[Transcribo Desktop]
+    App -->|Link Stack| Queue[Persistent Queue]
+    Queue --> Pipeline[Local Inference Pipeline]

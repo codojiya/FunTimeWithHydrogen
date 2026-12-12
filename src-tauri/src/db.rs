@@ -454,11 +454,11 @@ pub fn get_calendar_summary(
 ) -> Result<Vec<CalendarDaySummary>> {
     let prefix = format!("{:04}-{:02}-", year, month);
     let mut stmt = conn.prepare(
-        "SELECT substr(created_at, 1, 10) as d,
+        "SELECT date(created_at, 'localtime') as d,
                 SUM(CASE WHEN platform = 'youtube' THEN 1 ELSE 0 END) as yt,
                 SUM(CASE WHEN platform = 'instagram' THEN 1 ELSE 0 END) as ig
          FROM jobs
-         WHERE created_at LIKE ?1 || '%'
+         WHERE date(created_at, 'localtime') LIKE ?1 || '%'
          GROUP BY d
          ORDER BY d ASC",
     )?;
@@ -611,5 +611,28 @@ mod tests {
         assert!(!part.exists());
         assert!(transcript.exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_calendar_summary_uses_localtime() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE jobs (id TEXT PRIMARY KEY, platform TEXT NOT NULL, created_at TEXT NOT NULL);",
+        )
+        .unwrap();
+        let now_utc = Utc::now();
+        let expected_local = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let year: i32 = expected_local[0..4].parse().unwrap();
+        let month: u32 = expected_local[5..7].parse().unwrap();
+        conn.execute(
+            "INSERT INTO jobs (id, platform, created_at) VALUES ('j1', 'youtube', ?1)",
+            params![now_utc.to_rfc3339()],
+        )
+        .unwrap();
+
+        let summary = get_calendar_summary(&conn, year, month).unwrap();
+        assert_eq!(summary.len(), 1);
+        assert_eq!(summary[0].date, expected_local);
+        assert_eq!(summary[0].youtube_count, 1);
     }
 }

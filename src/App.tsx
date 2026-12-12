@@ -12,7 +12,9 @@ import { ModelHubScreen } from '@/screens/ModelHubScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { HelpScreen } from '@/screens/HelpScreen';
 import { api, isTauri } from '@/lib/tauri';
-import { useAppStore } from '@/store/useAppStore';
+import { humanizeError } from '@/lib/format';
+import { playSound } from '@/lib/sound';
+import { applyResolvedTheme, useAppStore } from '@/store/useAppStore';
 import type {
   AppSettings,
   HardwareInfo,
@@ -21,6 +23,7 @@ import type {
   ProcessingProgressEvent,
   Segment,
   StackItem,
+  ThemeMode,
 } from '@/types';
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -49,6 +52,7 @@ function AppContent() {
   const setScreen = useAppStore((s) => s.setScreen);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
+  const setReduceMotion = useAppStore((s) => s.setReduceMotion);
   const setProcessingJobId = useAppStore((s) => s.setProcessingJobId);
   const setProcessingProgress = useAppStore((s) => s.setProcessingProgress);
   const appendLiveSegment = useAppStore((s) => s.appendLiveSegment);
@@ -73,7 +77,10 @@ function AppContent() {
       ]);
       setHardware(hw);
       setSettings(s);
-      setTheme(s.theme === 'light' ? 'light' : 'dark');
+      const nextTheme: ThemeMode =
+        s.theme === 'light' || s.theme === 'system' ? s.theme : 'dark';
+      setTheme(nextTheme);
+      setReduceMotion(Boolean(s.reduce_motion));
       setJobs(j);
       setStackItems(st);
       setModels(m);
@@ -84,128 +91,152 @@ function AppContent() {
     } catch {
       // Ignore during initial mount
     }
-  }, [setScreen, setTheme, setActiveDownloadsCount]);
+  }, [setScreen, setTheme, setReduceMotion, setActiveDownloadsCount]);
 
   useEffect(() => {
-    refreshAll();
+    void refreshAll();
   }, [refreshAll]);
+
+  // Keep 'system' theme synced with OS preference changes
+  useEffect(() => {
+    if (theme !== 'system' || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyResolvedTheme('system');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [theme]);
 
   useEffect(() => {
     if (!isTauri()) return;
+    let disposed = false;
     const unlisteners: Array<() => void> = [];
+    const register = <T,>(event: string, handler: (ev: { payload: T }) => void) => {
+      void listen<T>(event, handler).then((u) => {
+        if (disposed) {
+          u();
+        } else {
+          unlisteners.push(u);
+        }
+      });
+    };
 
-    listen<ProcessingProgressEvent>('job-progress', (ev) => {
+    register<ProcessingProgressEvent>('job-progress', (ev) => {
       setProcessingProgress(ev.payload);
-    }).then((u) => unlisteners.push(u));
+    });
 
-    listen<Segment>('job-segment', (ev) => {
+    register<Segment>('job-segment', (ev) => {
       appendLiveSegment(ev.payload);
-    }).then((u) => unlisteners.push(u));
+    });
 
-    listen<string>('job-done', () => {
+    register<string>('job-done', () => {
       setProcessingJobId(null);
-      refreshAll();
-      addToast({ type: 'success', title: 'Transcription complete!' });
-    }).then((u) => unlisteners.push(u));
+      playSound('complete');
+      void refreshAll();
+      addToast({ type: 'success', title: 'Transcription ready' });
+    });
 
-    listen<{ job_id: string; error: string }>('job-failed', (ev) => {
+    register<{ job_id: string; error: string }>('job-failed', (ev) => {
       setProcessingJobId(null);
-      refreshAll();
+      playSound('error');
+      void refreshAll();
       addToast({
         type: 'error',
-        title: 'Job failed',
-        description: ev.payload.error,
+        title: "Couldn't finish transcription",
+        description: humanizeError(ev.payload.error),
       });
-    }).then((u) => unlisteners.push(u));
+    });
 
-    listen<string>('job-cancelled', () => {
+    register<string>('job-cancelled', () => {
       setProcessingJobId(null);
-      refreshAll();
-    }).then((u) => unlisteners.push(u));
+      void refreshAll();
+      addToast({ type: 'info', title: 'Transcription stopped' });
+    });
 
-    listen<{ job_id: string; message: string }>('job-warning', (ev) => {
+    register<{ job_id: string; message: string }>('job-warning', (ev) => {
       addToast({
         type: 'info',
         title: 'Processing notice',
         description: ev.payload.message,
       });
-    }).then((u) => unlisteners.push(u));
+    });
 
-    listen<string>('external-link', async (ev) => {
-      await api.addLinksToStack(ev.payload, 'extension');
-      refreshAll();
-      setScreen('home');
-      addToast({ type: 'info', title: 'Link received from browser' });
-    }).then((u) => unlisteners.push(u));
-
-    listen<string>('clipboard-link', async (ev) => {
-      const res = await api.addLinksToStack(ev.payload, 'clipboard');
-      refreshAll();
-      if (res.added.length > 0) {
-        addToast({ type: 'info', title: 'Added to stack from clipboard' });
-      }
-    }).then((u) => unlisteners.push(u));
-
-    listen<{
+    register<{
       model_id: string;
       percent: number;
       speed_mbps: number;
       eta_seconds: number | null;
     }>('model-download-progress', (ev) => {
       const p = ev.payload;
-      setModels((prev) => {
-        const next = prev.map((m) =>
+      setModels((prev) =>
+        prev.map((m) =>
           m.id === p.model_id
             ? {
                 ...m,
-                status: 'downloading' as const,
+                status: 'downloading',
                 progress_percent: p.percent,
                 speed_mbps: p.speed_mbps,
                 eta_seconds: p.eta_seconds,
               }
             : m
-        );
-        setActiveDownloadsCount(next.filter((x) => x.status === 'downloading').length);
-        return next;
-      });
-    }).then((u) => unlisteners.push(u));
+        )
+      );
+    });
 
-    listen('model-download-done', () => {
-      refreshAll();
-      addToast({ type: 'success', title: 'Model installed' });
-    }).then((u) => unlisteners.push(u));
+    register<string>('model-download-done', () => {
+      playSound('download');
+      void refreshAll();
+      addToast({ type: 'success', title: 'Model ready' });
+    });
 
-    listen<{ model_id: string; error: string }>('model-download-error', (ev) => {
-      refreshAll();
+    register<{ model_id: string; error: string }>('model-download-error', (ev) => {
+      playSound('error');
+      void refreshAll();
       addToast({
         type: 'error',
-        title: `Download failed: ${ev.payload.model_id}`,
+        title: 'Download interrupted',
         description: ev.payload.error,
       });
-    }).then((u) => unlisteners.push(u));
+    });
+
+    register<string>('external-link', () => {
+      playSound('link-accepted');
+      void refreshAll();
+      addToast({ type: 'info', title: 'Link added from browser' });
+    });
+
+    register<string>('clipboard-link', (ev) => {
+      void api
+        .addLinksToStack(ev.payload, 'clipboard')
+        .then((res) => {
+          if (res.added.length > 0) {
+            playSound('link-accepted');
+            void refreshAll();
+            addToast({ type: 'info', title: 'Link added from clipboard' });
+          }
+        })
+        .catch(() => {});
+    });
 
     return () => {
-      unlisteners.forEach((u) => u());
+      disposed = true;
+      for (const u of unlisteners) u();
     };
-  }, [refreshAll, setProcessingProgress, appendLiveSegment, setActiveDownloadsCount, addToast, setScreen]);
-
-  const handleToggleTheme = async () => {
-    const next: 'dark' | 'light' = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    const updated: AppSettings = { ...settings, theme: next };
-    setSettings(updated);
-    if (isTauri()) {
-      await api.saveSettings(updated);
-    }
-  };
+  }, [
+    refreshAll,
+    setProcessingJobId,
+    setProcessingProgress,
+    appendLiveSegment,
+    addToast,
+  ]);
 
   if (screen === 'welcome') {
     return (
       <>
         <WelcomeScreen
           hardware={hardware}
+          models={models}
           settings={settings}
-          onComplete={(updated) => setSettings(updated)}
+          onComplete={() => void refreshAll()}
         />
         <ToastContainer />
       </>
@@ -214,40 +245,40 @@ function AppContent() {
 
   return (
     <>
-      <AppShell
-        hardware={hardware}
-        settings={settings}
-        recentJobs={jobs}
-        onToggleTheme={handleToggleTheme}
-      >
+      <AppShell jobs={jobs}>
         {screen === 'home' && (
-          <HomeScreen
-            recentJobs={jobs}
+          <HomeScreen jobs={jobs} stackItems={stackItems} onRefresh={() => void refreshAll()} />
+        )}
+        {screen === 'processing' && (
+          <ProcessingScreen
+            jobs={jobs}
             stackItems={stackItems}
-            onRefresh={refreshAll}
+            settings={settings}
+            onRefresh={() => void refreshAll()}
           />
         )}
-        {screen === 'processing' && <ProcessingScreen jobs={jobs} />}
-        {screen === 'job' && <JobViewScreen />}
-        {screen === 'library' && <LibraryScreen jobs={jobs} onRefresh={refreshAll} />}
-        {screen === 'calendar' && <CalendarScreen jobs={jobs} />}
+        {screen === 'job' && <JobViewScreen onRefresh={() => void refreshAll()} />}
+        {screen === 'library' && (
+          <LibraryScreen jobs={jobs} onRefresh={() => void refreshAll()} />
+        )}
+        {screen === 'calendar' && (
+          <CalendarScreen jobs={jobs} onRefresh={() => void refreshAll()} />
+        )}
         {screen === 'models' && (
           <ModelHubScreen
             models={models}
             hardware={hardware}
-            onRefresh={refreshAll}
+            onRefresh={() => void refreshAll()}
           />
         )}
         {screen === 'settings' && (
           <SettingsScreen
             settings={settings}
-            onSave={async (updated) => {
-              setSettings(updated);
-              if (isTauri()) await api.saveSettings(updated);
-            }}
+            hardware={hardware}
+            onSettingsSaved={(next) => setSettings(next)}
           />
         )}
-        {screen === 'help' && <HelpScreen />}
+        {screen === 'help' && <HelpScreen hardware={hardware} />}
       </AppShell>
       <ToastContainer />
     </>

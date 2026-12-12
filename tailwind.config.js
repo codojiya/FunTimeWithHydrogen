@@ -6,14 +6,13 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          '-apple-system',
-          'BlinkMacSystemFont',
+          '"Plus Jakarta Sans"',
+          '"Noto Sans Devanagari"',
           '"Segoe UI Variable"',
           '"Segoe UI"',
-          'Inter',
-          '"Nirmala UI"',
           'sans-serif',
         ],
+        hand: ['"Caveat"', 'cursive'],
       },
       colors: {
         canvas: 'var(--canvas)',

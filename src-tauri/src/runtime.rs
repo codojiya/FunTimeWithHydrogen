@@ -62,6 +62,15 @@ pub fn managed_ffmpeg_path() -> Option<PathBuf> {
             }
         }
     }
+    // Reuse existing system FFmpeg on PATH (dev / Lite mode)
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join("ffmpeg.exe");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
     None
 }
 

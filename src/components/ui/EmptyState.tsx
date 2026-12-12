@@ -1,30 +1,27 @@
-import React from 'react';
+import type { ReactNode } from 'react';
+import { CharacterIllustration, type CharacterMood } from '@/components/illustrations/Characters';
 
 export function EmptyState({
-  icon,
   title,
-  body,
+  description,
   action,
+  characterVariant = 0,
+  characterMood = 'idle',
 }: {
-  icon: React.ReactNode;
   title: string;
-  body: string;
-  action?: React.ReactNode;
+  description?: string;
+  action?: ReactNode;
+  characterVariant?: number;
+  characterMood?: CharacterMood;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6 border border-dashed border-border rounded-xl bg-card/40">
-      <div className="w-12 h-12 rounded-full bg-elevated flex items-center justify-center text-secondary mb-3">
-        {icon}
-      </div>
-      <h3 className="text-[16px] font-semibold text-primary">{title}</h3>
-      <p className="text-[13px] text-secondary mt-1 max-w-md">{body}</p>
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center justify-center py-14 px-6 text-center">
+      <CharacterIllustration variant={characterVariant} mood={characterMood} size={108} />
+      <h3 className="mt-4 font-hand text-[28px] font-medium leading-snug text-primary">{title}</h3>
+      {description && (
+        <p className="mt-1.5 max-w-sm text-[14.5px] leading-relaxed text-secondary">{description}</p>
+      )}
+      {action && <div className="mt-5">{action}</div>}
     </div>
-  );
-}
-
-export function Skeleton({ className = '' }: { className?: string }) {
-  return (
-    <div className={`animate-pulse rounded-lg bg-elevated ${className}`} />
   );
 }

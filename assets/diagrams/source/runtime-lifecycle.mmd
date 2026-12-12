@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant App as Tauri / Rust Shell
+    participant DB as SQLite
+    participant Py as Python Sidecar
+    participant GPU as CUDA VRAM
+    App->>DB: Initialize & Reconcile Interrupted Jobs
+    Note over App: Idle State (0.12% CPU, 0 Sidecars)
+    App->>Py: Spawn Sidecar on Job Start
+    Py->>GPU: Load Whisper Model (1,255 MiB Peak)
+    Py-->>App: Emit Progress & Segments
+    Py->>GPU: Unload Model & gc.collect() (231 MiB)
+    Py-->>App: Exit Process
+    Note over App: Return to Idle (0 Sidecars)

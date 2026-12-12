@@ -1,46 +1,37 @@
-import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { forwardRef, type ButtonHTMLAttributes } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-type Size = 'sm' | 'md' | 'lg';
-
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: Variant;
-  size?: Size;
-  loading?: boolean;
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
 }
 
-const variantClasses: Record<Variant, string> = {
-  primary:
-    'bg-accent text-on-accent hover:bg-accent-hover active:opacity-90 border border-transparent',
-  secondary:
-    'bg-surface text-primary hover:bg-hover border border-border-strong',
-  ghost:
-    'bg-transparent text-secondary hover:text-primary hover:bg-hover border border-transparent',
-  danger:
-    'bg-danger text-white hover:opacity-90 border border-transparent',
-};
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ variant = 'secondary', size = 'md', className = '', children, ...props }, ref) => {
+    const base =
+      'inline-flex items-center justify-center gap-2 font-medium select-none rounded-[8px] transition-all duration-100 ease-native active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
-const sizeClasses: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[13px] rounded-md gap-1.5',
-  md: 'h-[34px] px-3.5 text-[13px] rounded-md gap-2',
-  lg: 'h-10 px-4 text-[14px] rounded-lg gap-2',
-};
+    const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
+      primary: 'bg-accent text-on-accent hover:bg-accent-hover shadow-sm',
+      secondary: 'bg-elevated text-primary border border-border hover:bg-hover',
+      ghost: 'bg-transparent text-secondary hover:text-primary hover:bg-hover',
+      danger: 'bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25',
+    };
 
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ variant = 'primary', size = 'md', loading, disabled, className = '', children, ...props }, ref) => {
+    const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
+      sm: 'h-9 px-3.5 text-[13.5px]',
+      md: 'h-10 px-5 text-[15px]',
+      lg: 'h-11 px-6 text-[15.5px]',
+    };
+
     return (
       <button
         ref={ref}
-        disabled={disabled || loading}
-        className={`inline-flex items-center justify-center font-medium transition-colors duration-100 ease-native disabled:opacity-45 disabled:pointer-events-none select-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+        className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
         {...props}
       >
-        {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
         {children}
       </button>
     );
   }
 );
-
 Button.displayName = 'Button';

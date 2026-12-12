@@ -1,0 +1,9 @@
+flowchart LR
+    Py[Python Sidecar] -->|stdout JSONL| Rust[Rust Pipeline / Models / IPC]
+    Rust -->|job-progress| App[React App.tsx]
+    Rust -->|job-segment| App
+    Rust -->|job-done / job-failed / job-cancelled| App
+    Rust -->|job-warning| App
+    Rust -->|model-download-progress / done| App
+    Rust -->|external-link / clipboard-link| App
+    App --> Store[Zustand Store + Screen State]

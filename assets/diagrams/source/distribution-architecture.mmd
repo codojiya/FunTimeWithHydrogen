@@ -1,0 +1,6 @@
+flowchart TB
+    Src[Transcribo Source] --> Lite[Lite Installer: 4.43 MiB]
+    Src --> Std[Standalone Installer: 107.57 MiB]
+    Lite --> SysPy[Reuses System Python, CUDA, FFmpeg, Models]
+    Std --> Bundled[Bundles sidecar-engine.exe + Bridge + Notices]
+    Bundled --> Prov[First-Run FFmpeg & Model Provisioning]

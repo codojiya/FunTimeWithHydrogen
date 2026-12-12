@@ -393,18 +393,59 @@ fn get_job_detail(state: State<'_, AppState>, job_id: String) -> Result<JobDetai
 }
 
 #[tauri::command]
-fn delete_jobs(state: State<'_, AppState>, job_ids: Vec<String>) -> Result<(), String> {
+fn delete_jobs(
+    state: State<'_, AppState>,
+    job_ids: Vec<String>,
+    delete_files: Option<bool>,
+) -> Result<(), String> {
+    let remove_files = delete_files.unwrap_or(true);
     let conn = state.db.0.lock().unwrap();
+    let settings = load_settings(&conn);
+    let allowed_output = std::path::PathBuf::from(&settings.output_folder);
+    let allowed_app_data = crate::logger::app_data_dir();
+
     for id in job_ids {
-        if let Ok(folder) = conn.query_row::<String, _, _>(
-            "SELECT folder_path FROM jobs WHERE id = ?1",
-            params![id],
-            |r| r.get(0),
-        ) {
-            let _ = fs::remove_dir_all(folder);
+        if remove_files {
+            if let Ok(folder) = conn.query_row::<String, _, _>(
+                "SELECT folder_path FROM jobs WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            ) {
+                let trimmed = folder.trim();
+                if !trimmed.is_empty() {
+                    let p = std::path::PathBuf::from(trimmed);
+                    if p.is_dir() {
+                        let canon_p = fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+                        let in_output = fs::canonicalize(&allowed_output)
+                            .map(|base| canon_p.starts_with(&base) && canon_p != base)
+                            .unwrap_or(false);
+                        let in_app_data = fs::canonicalize(&allowed_app_data)
+                            .map(|base| canon_p.starts_with(&base) && canon_p != base)
+                            .unwrap_or(false);
+                        if in_output || in_app_data {
+                            let _ = fs::remove_dir_all(&p);
+                        }
+                    }
+                }
+            }
         }
         let _ = conn.execute("DELETE FROM jobs WHERE id = ?1", params![id]);
     }
+    Ok(())
+}
+
+#[tauri::command]
+fn rename_job(state: State<'_, AppState>, job_id: String, title: String) -> Result<(), String> {
+    let trimmed = title.trim();
+    if trimmed.is_empty() {
+        return Err("Title cannot be empty.".to_string());
+    }
+    let conn = state.db.0.lock().unwrap();
+    conn.execute(
+        "UPDATE jobs SET title = ?1 WHERE id = ?2",
+        params![trimmed, job_id],
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -572,6 +613,29 @@ fn set_active_model(state: State<'_, AppState>, model_id: String) -> Result<(), 
 }
 
 #[tauri::command]
+fn delete_model(state: State<'_, AppState>, model_id: String) -> Result<(), String> {
+    let manifest = crate::models::load_manifest();
+    let Some(entry) = manifest.into_iter().find(|m| m.id == model_id) else {
+        return Err("Unknown model.".to_string());
+    };
+    if entry.source.source_type == "ollama" {
+        return Err("Summary models are managed by Ollama.".to_string());
+    }
+    let settings = {
+        let conn = state.db.0.lock().unwrap();
+        load_settings(&conn)
+    };
+    if settings.speech_model == model_id {
+        return Err("Switch to another speech model before removing the active model.".to_string());
+    }
+    let dir = crate::models::models_base_dir(&state.db).join(&model_id);
+    if dir.is_dir() {
+        fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn check_ollama_status() -> OllamaStatus {
     let (running, models) = check_ollama().await;
     OllamaStatus { running, models }
@@ -659,7 +723,16 @@ fn open_external_url(url: String) -> Result<(), String> {
         return Err("Only HTTPS URLs are allowed.".to_string());
     }
     let host = parsed.host_str().unwrap_or("").to_lowercase();
-    let allowed = ["chatgpt.com", "claude.ai", "grok.com", "github.com", "huggingface.co"];
+    let allowed = [
+        "youtube.com",
+        "youtu.be",
+        "instagram.com",
+        "chatgpt.com",
+        "claude.ai",
+        "grok.com",
+        "github.com",
+        "huggingface.co",
+    ];
     if !allowed.iter().any(|d| host == *d || host.ends_with(&format!(".{}", d))) {
         return Err("URL domain is not allowlisted.".to_string());
     }
@@ -756,6 +829,7 @@ pub fn run() {
             get_jobs,
             get_job_detail,
             delete_jobs,
+            rename_job,
             open_job_folder,
             get_calendar_summary,
             rename_speaker,
@@ -766,6 +840,7 @@ pub fn run() {
             pause_model_download,
             cancel_model_download,
             set_active_model,
+            delete_model,
             check_ollama_status,
             save_hf_token,
             has_hf_token,

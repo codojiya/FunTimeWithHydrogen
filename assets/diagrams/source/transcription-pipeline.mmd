@@ -1,0 +1,18 @@
+flowchart TD
+    A[Video URL] --> B[URL Validation & Normalization]
+    B --> C[SQLite Job Creation]
+    C --> D[yt-dlp Media Download]
+    D -->|Error| F[User-Facing Error + Log]
+    D --> E[FFmpeg 16kHz Mono WAV]
+    E --> G[Hardware Detection: CUDA or CPU]
+    G -->|CUDA Unavailable| H[Explicit CPU Fallback Notice]
+    G --> I[faster-whisper + Silero VAD]
+    H --> I
+    I --> J{Diarization Enabled?}
+    J -->|Yes| K[Pyannote Speaker Separation]
+    J -->|No| L{Summary Enabled?}
+    K --> L
+    L -->|Yes| M[Ollama Local Summary]
+    L -->|No| N[Persist Segments + TXT/MD/SRT]
+    M --> N
+    N --> O[Cleanup Temp WAV/Source]

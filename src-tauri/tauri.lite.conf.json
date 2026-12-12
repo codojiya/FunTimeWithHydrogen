@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../sidecar-py/dist/sidecar-engine.exe": null
+    }
+  }
+}

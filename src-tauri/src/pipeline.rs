@@ -32,7 +32,13 @@ pub fn kill_process_tree(pid: u32) {
     }
 }
 
+static SIDECAR_CMD_CACHE: std::sync::OnceLock<(String, Vec<String>)> = std::sync::OnceLock::new();
+
 fn resolve_sidecar_command() -> (String, Vec<String>) {
+    SIDECAR_CMD_CACHE.get_or_init(probe_sidecar_command).clone()
+}
+
+fn probe_sidecar_command() -> (String, Vec<String>) {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             for candidate in [
@@ -70,6 +76,27 @@ fn resolve_sidecar_command() -> (String, Vec<String>) {
         let p = PathBuf::from(base).join("python.exe");
         if p.exists() {
             python_candidates.push((p.to_string_lossy().to_string(), vec!["-m".to_string(), "engine".to_string()]));
+        }
+    }
+
+    for (bin, args) in &python_candidates {
+        let mut check = Command::new(bin);
+        if bin == "py" {
+            check.arg("-3");
+        }
+        check
+            .args(["-c", "import faster_whisper, yt_dlp"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            check.creation_flags(0x08000000);
+        }
+        if let Ok(status) = check.status() {
+            if status.success() {
+                return (bin.clone(), args.clone());
+            }
         }
     }
 
@@ -300,7 +327,14 @@ pub fn run_job_pipeline(
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            let msg = format!("Failed to launch speech engine ({}): {}", bin, e);
+            let msg = if bin.to_lowercase().contains("python") || bin == "py" {
+                format!(
+                    "Python runtime not found or failed to launch ({}): {}. Install Python 3.10+ with sidecar-py/requirements.txt or use the standalone installer.",
+                    bin, e
+                )
+            } else {
+                format!("Failed to launch speech engine ({}): {}", bin, e)
+            };
             log_event("ERROR", "pipeline", &msg);
             mark_job_failed(&app, &db, &job.id, &msg);
             return;

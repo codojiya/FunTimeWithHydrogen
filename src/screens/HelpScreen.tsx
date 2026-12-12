@@ -1,115 +1,117 @@
-import { useEffect, useState } from 'react';
-import { FolderOpen, Copy, RefreshCw, HelpCircle } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Badge';
+import { useCallback, useEffect, useState } from 'react';
+import { Copy, FolderOpen, RefreshCw } from 'lucide-react';
 import { api, isTauri } from '@/lib/tauri';
+import { playSound } from '@/lib/sound';
 import { useAppStore } from '@/store/useAppStore';
-import type { LogEntry } from '@/types';
+import { Button } from '@/components/ui/Button';
+import type { HardwareInfo, LogEntry } from '@/types';
 
-export function HelpScreen() {
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+export function HelpScreen({ hardware }: { hardware: HardwareInfo | null }) {
   const addToast = useAppStore((s) => s.addToast);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
 
-  const loadLogs = () => {
-    if (isTauri()) {
-      api.getLogs().then(setLogs).catch(() => {});
+  const loadLogs = useCallback(async () => {
+    if (!isTauri()) return;
+    try {
+      const entries = await api.getLogs();
+      setLogs(entries.slice(-80).reverse());
+    } catch {
+      setLogs([]);
     }
-  };
-
-  useEffect(() => {
-    loadLogs();
   }, []);
 
-  return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <HelpCircle className="w-6 h-6 text-accent" />
-          <h1 className="text-[24px] font-bold text-primary">Help &amp; Logs</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={loadLogs}>
-            <RefreshCw className="w-4 h-4" />
-            Refresh
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => isTauri() && api.openLogsFolder()}
-          >
-            <FolderOpen className="w-4 h-4" />
-            Open logs folder
-          </Button>
-        </div>
-      </header>
+  useEffect(() => {
+    void loadLogs();
+  }, [loadLogs]);
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="p-4 space-y-1.5">
-          <h2 className="text-[15px] font-semibold text-primary">1. Download Models</h2>
-          <p className="text-[13px] text-secondary">
-            Open Model Hub and download your recommended Whisper model. Start Ollama for AI summaries.
-          </p>
-        </Card>
-        <Card className="p-4 space-y-1.5">
-          <h2 className="text-[15px] font-semibold text-primary">2. Paste Links</h2>
-          <p className="text-[13px] text-secondary">
-            Copy any YouTube or Instagram link and press Ctrl+V on Home, or use the browser extension.
-          </p>
-        </Card>
-        <Card className="p-4 space-y-1.5">
-          <h2 className="text-[15px] font-semibold text-primary">3. Copy AI-Ready</h2>
-          <p className="text-[13px] text-secondary">
-            Open the finished job and click Copy AI-Ready text to paste into ChatGPT, Claude, or Grok.
-          </p>
-        </Card>
+  const handleCopyDiagnostics = async () => {
+    const lines = [
+      `System: ${hardware?.cpu_name ?? 'Unknown'} | RAM ${hardware?.ram_gb ?? 0} GB`,
+      `GPU: ${hardware?.gpu_name ?? 'None'}`,
+      '--- Recent Logs ---',
+      ...logs.slice(0, 30).map((l) => `[${l.timestamp}] ${l.level} (${l.stage}): ${l.message}`),
+    ];
+    await navigator.clipboard.writeText(lines.join('\n'));
+    playSound('activate');
+    addToast({ type: 'success', title: 'Diagnostics copied' });
+  };
+
+  return (
+    <div className="mx-auto max-w-[860px] px-8 py-9 space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[29px] font-semibold tracking-[-0.015em] text-primary">
+          Help &amp; Diagnostics
+        </h1>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => void handleCopyDiagnostics()}>
+            <Copy className="h-3.5 w-3.5" />
+            <span>Copy diagnostics</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => void api.openLogsFolder()}>
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span>Open logs folder</span>
+          </Button>
+        </div>
       </div>
 
-      <Card className="p-5 space-y-3">
-        <h2 className="text-[16px] font-semibold text-primary">Recent Logs</h2>
-        {logs.length === 0 ? (
-          <p className="text-[13px] text-muted py-4">No log entries recorded yet.</p>
-        ) : (
-          <div className="space-y-2 max-h-[420px] overflow-y-auto">
-            {logs.map((log, i) => (
-              <div
-                key={`${log.timestamp}-${i}`}
-                className="p-3 rounded-xl bg-elevated/50 border border-border flex items-start justify-between gap-3 text-[12px]"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Chip
-                      tone={
-                        log.level === 'ERROR'
-                          ? 'danger'
-                          : log.level === 'WARN'
-                          ? 'warning'
-                          : 'neutral'
-                      }
-                    >
-                      {log.level}
-                    </Chip>
-                    <span className="font-semibold text-primary">{log.stage}</span>
-                    <span className="text-muted">{log.timestamp}</span>
-                  </div>
-                  <p className="text-secondary break-all">{log.message}</p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Copy error details"
-                  onClick={() => {
-                    navigator.clipboard.writeText(JSON.stringify(log, null, 2));
-                    addToast({ type: 'success', title: 'Copied log entry' });
-                  }}
-                  className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-elevated shrink-0"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+      {/* System Summary */}
+      {hardware && (
+        <section className="rounded-[10px] border border-border bg-surface px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13.5px]">
+          <div>
+            <div className="text-muted">Processor</div>
+            <div className="mt-0.5 font-medium text-primary truncate">{hardware.cpu_name}</div>
           </div>
-        )}
-      </Card>
+          <div>
+            <div className="text-muted">Graphics</div>
+            <div className="mt-0.5 font-medium text-primary truncate">
+              {hardware.gpu_name
+                ? `${hardware.gpu_name} (${hardware.vram_gb.toFixed(1)} GB)`
+                : 'CPU mode'}
+            </div>
+          </div>
+          <div>
+            <div className="text-muted">Memory &amp; Storage</div>
+            <div className="mt-0.5 font-medium text-primary tabular-nums">
+              {hardware.ram_gb.toFixed(0)} GB RAM · {hardware.disk_free_gb.toFixed(1)} GB free
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Technical Logs */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[18px] font-semibold text-primary">Diagnostic logs</h2>
+          <Button variant="ghost" size="sm" onClick={() => void loadLogs()}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh</span>
+          </Button>
+        </div>
+
+        <div className="max-h-[420px] overflow-y-auto rounded-[10px] border border-border bg-surface divide-y divide-border font-mono text-[12.5px]">
+          {logs.length === 0 ? (
+            <div className="p-5 font-sans text-[14px] text-secondary">No log entries yet.</div>
+          ) : (
+            logs.map((entry, idx) => (
+              <div key={`${entry.timestamp}-${idx}`} className="px-4 py-2.5 flex gap-3">
+                <span
+                  className={`shrink-0 font-semibold ${
+                    entry.level === 'ERROR'
+                      ? 'text-danger'
+                      : entry.level === 'WARN'
+                        ? 'text-warning'
+                        : 'text-muted'
+                  }`}
+                >
+                  {entry.level}
+                </span>
+                <span className="shrink-0 text-secondary">[{entry.stage}]</span>
+                <span className="flex-1 break-all text-primary">{entry.message}</span>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Video Transcriber",
+  "productName": "Transcribo",
   "version": "0.1.0",
   "identifier": "com.videotranscriber.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Video Transcriber",
+        "title": "Transcribo",
         "width": 1280,
         "height": 800,
         "minWidth": 960,
@@ -35,8 +35,11 @@
       "target/release/videotranscriber-bridge.exe": "videotranscriber-bridge.exe"
     },
     "icon": [
-      "icons/icon.png",
-      "icons/icon.ico"
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/icon.ico",
+      "icons/icon.png"
     ],
     "windows": {
       "nsis": {

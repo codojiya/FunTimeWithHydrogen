@@ -1,0 +1,9 @@
+flowchart TD
+    Req[Cancel Request] --> Flag[Set Atomic Cancel Flag]
+    Flag --> Coop[1500ms Cooperative Shutdown Window]
+    Coop -->|Exited| Clean[Parent-Owned Temp Cleanup]
+    Coop -->|Timeout| Kill[taskkill /PID /T /F Process Tree]
+    Kill --> Clean
+    Clean --> DB[Mark Job Cancelled / Preserve Completed Outputs]
+    Crash[Unexpected Exit / Crash] --> Boot[Next App Startup]
+    Boot --> Recon[Reconcile Running Jobs -> Failed & Clean .wav/.part]

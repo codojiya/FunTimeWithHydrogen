@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-label="Windows Installer Distribution Footprint">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A8B8F5"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#858891"/>
+    </marker>
+  </defs>
+  <rect width="760" height="260" rx="12" fill="#17181A" stroke="#34373F" stroke-width="1"/>
+  <text x="28" y="34" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="700">Windows Installer Distribution Footprint</text>
+  <text x="28" y="54" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="12.5">NSIS installer sizes excluding first-run Whisper model weights</text>
+  <text x="206" y="107" text-anchor="end" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="500">Lite Installer</text>
+  <rect x="220" y="85" width="15.4" height="34" rx="6" fill="#83C6A1"/>
+  <text x="245.3986686121474" y="107" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">4.43 MiB</text>
+  <text x="206" y="161" text-anchor="end" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="500">Standalone Installer</text>
+  <rect x="220" y="139" width="373.9" height="34" rx="6" fill="#A8B8F5"/>
+  <text x="603.913043478261" y="161" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">107.57 MiB</text>
+  <text x="28" y="238" fill="#83C6A1" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13" font-weight="600">Lite reuses local Python/FFmpeg/CUDA; Standalone bundles sidecar-engine.exe</text>
+
+</svg>

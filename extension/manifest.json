@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Video Transcriber Capture",
+  "name": "Transcribo Capture",
   "version": "0.1.0",
-  "description": "Send YouTube and Instagram links directly to the Video Transcriber desktop app.",
+  "description": "Send YouTube and Instagram links directly to the Transcribo desktop app.",
   "permissions": [
     "nativeMessaging",
     "activeTab",
@@ -16,7 +16,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Send to Video Transcriber"
+    "default_title": "Send to Transcribo"
   },
   "background": {
     "service_worker": "background.js"

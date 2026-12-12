@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="300" viewBox="0 0 880 300" role="img" aria-label="Runtime and Process Lifecycle">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A8B8F5"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#858891"/>
+    </marker>
+  </defs>
+  <rect width="880" height="300" rx="12" fill="#17181A" stroke="#34373F" stroke-width="1"/>
+  <text x="24" y="34" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="700">Runtime and Process Lifecycle</text>
+  <rect x="30" y="75" width="165" height="62" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="112.5" y="102.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Startup</text>
+  <text x="112.5" y="120.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">WebView2 + SQLite Recon</text>  <rect x="235" y="75" width="175" height="62" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="322.5" y="102.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Idle State</text>
+  <text x="322.5" y="120.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">0.12% CPU, 0 Sidecars</text>  <rect x="450" y="75" width="185" height="62" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="542.5" y="102.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Active Inference</text>
+  <text x="542.5" y="120.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Spawn Sidecar + Load GPU</text>  <rect x="675" y="75" width="175" height="62" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="762.5" y="102.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Unload &amp; Exit</text>
+  <text x="762.5" y="120.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Free VRAM, Exit Sidecar</text>  <line x1="195" y1="106" x2="235" y2="106" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>  <line x1="410" y1="106" x2="450" y2="106" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="430.0" y="100.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11">Job Start</text>  <line x1="635" y1="106" x2="675" y2="106" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="655.0" y="100.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11">Done</text>  <path d="M 762 137 L 762 195 L 322 195 L 322 137" fill="none" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="542" y="216" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="12">Return to zero-sidecar idle state</text>
+
+</svg>

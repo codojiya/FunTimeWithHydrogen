@@ -1,399 +1,563 @@
-import React, { useEffect, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
   ClipboardPaste,
-  Layers,
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  ListPlus,
+  Loader2,
   Play,
+  RotateCcw,
   Trash2,
-  ArrowUpToLine,
-  X,
-  Clock,
-  AlertTriangle,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { PlatformChip, Chip } from '@/components/ui/Badge';
-import { AvatarStack } from '@/components/ui/Avatar';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { SideSheet } from '@/components/ui/Dialog';
-import { api, isTauri } from '@/lib/tauri';
+import { api } from '@/lib/tauri';
+import {
+  formatCleanTitle,
+  formatDuration,
+  formatReadableDate,
+  humanizeError,
+  platformLabel,
+} from '@/lib/format';
+import { playSound } from '@/lib/sound';
 import { useAppStore } from '@/store/useAppStore';
-import type { Job, ParsedLink, StackItem } from '@/types';
+import { CharacterIllustration } from '@/components/illustrations/Characters';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/Dialog';
+import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { MediaThumbnail } from '@/components/ui/MediaThumbnail';
+import { PlatformIcon } from '@/components/ui/PlatformIcon';
+import type { Job, Platform, StackItem } from '@/types';
+
+function detectQuickPlatform(text: string): Platform | null {
+  const lower = text.toLowerCase();
+  if (lower.includes('youtube.com/') || lower.includes('youtu.be/')) return 'youtube';
+  if (lower.includes('instagram.com/')) return 'instagram';
+  return null;
+}
 
 export function HomeScreen({
-  recentJobs,
+  jobs,
   stackItems,
   onRefresh,
 }: {
-  recentJobs: Job[];
+  jobs: Job[];
   stackItems: StackItem[];
   onRefresh: () => void;
 }) {
-  const [input, setInput] = useState('');
-  const [previewLink, setPreviewLink] = useState<ParsedLink | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const stackOpen = useAppStore((s) => s.stackOpen);
-  const setStackOpen = useAppStore((s) => s.setStackOpen);
   const setScreen = useAppStore((s) => s.setScreen);
   const setActiveJobId = useAppStore((s) => s.setActiveJobId);
+  const processingJobId = useAppStore((s) => s.processingJobId);
   const setProcessingJobId = useAppStore((s) => s.setProcessingJobId);
   const clearLiveSegments = useAppStore((s) => s.clearLiveSegments);
   const addToast = useAppStore((s) => s.addToast);
 
-  useEffect(() => {
-    if (stackItems.length >= 2) {
-      setStackOpen(true);
-    }
-  }, [stackItems.length, setStackOpen]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failedOpen, setFailedOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Job | null>(null);
 
-  useEffect(() => {
-    const trimmed = input.trim();
-    if (!trimmed) {
-      setPreviewLink(null);
-      return;
-    }
-    if (!isTauri()) return;
-    const timer = setTimeout(() => {
-      api.parseLinksFromText(trimmed).then((list) => {
-        setPreviewLink(list.length === 1 ? list[0] : null);
-      });
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [input]);
+  const detectedPlatform = useMemo(() => detectQuickPlatform(input), [input]);
 
-  const handleSubmitText = async (rawText: string, source: StackItem['source'] = 'paste') => {
-    const trimmed = rawText.trim();
-    if (!trimmed) return;
-    setSubmitting(true);
+  const completedJobs = useMemo(
+    () => jobs.filter((j) => j.status === 'done').slice(0, 8),
+    [jobs]
+  );
+  const failedJobs = useMemo(
+    () => jobs.filter((j) => j.status === 'failed' || j.status === 'cancelled').slice(0, 10),
+    [jobs]
+  );
+
+  const handlePaste = async () => {
     try {
-      if (!isTauri()) {
-        addToast({ type: 'info', title: 'Preview mode', description: 'Run via Tauri to process links.' });
-        return;
+      const clip = await navigator.clipboard.readText();
+      if (clip) {
+        const trimmed = clip.trim();
+        setInput(trimmed);
+        playSound(detectQuickPlatform(trimmed) ? 'link-accepted' : 'paste');
       }
-
-      const parsed = await api.parseLinksFromText(trimmed);
-      if (parsed.length === 1 && parsed[0].valid && stackItems.length === 0) {
-        clearLiveSegments();
-        const job = await api.startSingleLink(parsed[0].normalized ?? trimmed);
-        setProcessingJobId(job.id);
-        setInput('');
-        setScreen('processing');
-        onRefresh();
-      } else {
-        const res = await api.addLinksToStack(trimmed, source);
-        setInput('');
-        setStackOpen(true);
-        onRefresh();
-
-        if (res.duplicates.length > 0) {
-          addToast({
-            type: 'info',
-            title: 'Already in stack',
-            description: `${res.duplicates.length} duplicate link(s) merged.`,
-          });
-        }
-        if (res.added.length > 0) {
-          addToast({
-            type: 'success',
-            title: `Added to stack (${res.added.length})`,
-          });
-        }
-        if (res.invalid.length > 0) {
-          addToast({
-            type: 'error',
-            title: `${res.invalid.length} unsupported link(s)`,
-            description: 'Review or remove invalid links in the stack.',
-          });
-        }
-      }
-    } catch (e) {
-      addToast({ type: 'error', title: 'Link error', description: String(e) });
-    } finally {
-      setSubmitting(false);
+    } catch {
+      addToast({ type: 'error', title: 'Could not read clipboard' });
     }
   };
 
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const activeTag = document.activeElement?.tagName.toLowerCase();
-      if (activeTag === 'input' || activeTag === 'textarea') return;
-      const text = e.clipboardData?.getData('text');
-      if (text) {
-        e.preventDefault();
-        handleSubmitText(text, 'paste');
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  });
+  const handleTranscribe = async (e?: FormEvent) => {
+    if (e) e.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
 
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    const text = e.dataTransfer.getData('text/plain');
-    if (text) {
-      await handleSubmitText(text, 'drop');
-      return;
+    setBusy(true);
+    try {
+      const parsed = await api.parseLinksFromText(text);
+      const valid = parsed.filter((p) => p.valid && p.normalized);
+      if (valid.length === 0) {
+        playSound('error');
+        addToast({
+          type: 'error',
+          title: 'No supported link found',
+          description: 'Paste a YouTube or Instagram video link.',
+        });
+        return;
+      }
+
+      if (valid.length === 1 && stackItems.length === 0) {
+        clearLiveSegments();
+        const job = await api.startSingleLink(valid[0].normalized!);
+        setProcessingJobId(job.id);
+        setInput('');
+        playSound('start');
+        setScreen('processing');
+        onRefresh();
+      } else {
+        const res = await api.addLinksToStack(text, 'paste');
+        setInput('');
+        if (res.added.length > 0) {
+          playSound('link-accepted');
+          addToast({
+            type: 'success',
+            title:
+              res.added.length === 1
+                ? 'Added to queue'
+                : `Added ${res.added.length} videos to queue`,
+          });
+        } else if (res.duplicates.length > 0) {
+          addToast({ type: 'info', title: 'Already in queue' });
+        }
+        onRefresh();
+      }
+    } catch (err) {
+      playSound('error');
+      addToast({ type: 'error', title: humanizeError(String(err)) });
+    } finally {
+      setBusy(false);
     }
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('text')) {
-      const content = await file.text();
-      await handleSubmitText(content, 'drop');
+  };
+
+  const handleAddToQueue = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    try {
+      const res = await api.addLinksToStack(text, 'paste');
+      if (res.added.length > 0) {
+        setInput('');
+        playSound('link-accepted');
+        addToast({
+          type: 'success',
+          title:
+            res.added.length === 1
+              ? 'Added to queue'
+              : `Added ${res.added.length} videos to queue`,
+        });
+      } else if (res.duplicates.length > 0) {
+        addToast({ type: 'info', title: 'Already in queue' });
+      } else {
+        playSound('error');
+        addToast({ type: 'error', title: 'No supported link found' });
+      }
+      onRefresh();
+    } catch (err) {
+      playSound('error');
+      addToast({ type: 'error', title: humanizeError(String(err)) });
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleProcessAll = async () => {
+    if (stackItems.length === 0 || busy) return;
+    setBusy(true);
     try {
       clearLiveSegments();
-      const jobs = await api.processAllStack();
-      if (jobs.length > 0) {
-        setProcessingJobId(jobs[0].id);
-        setStackOpen(false);
+      const started = await api.processAllStack();
+      if (started.length > 0) {
+        setProcessingJobId(started[0].id);
+        playSound('start');
         setScreen('processing');
-        onRefresh();
       }
-    } catch (e) {
-      addToast({ type: 'error', title: 'Could not start queue', description: String(e) });
+      onRefresh();
+    } catch (err) {
+      playSound('error');
+      addToast({ type: 'error', title: humanizeError(String(err)) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopyTranscript = async (job: Job) => {
+    try {
+      const detail = await api.getJobDetail(job.id);
+      const text = detail.segments.map((s) => s.text).join('\n');
+      await navigator.clipboard.writeText(text);
+      playSound('copy');
+      addToast({ type: 'success', title: 'Transcript copied' });
+    } catch {
+      addToast({ type: 'error', title: 'Could not copy transcript' });
+    }
+  };
+
+  const handleRetryJob = async (job: Job) => {
+    try {
+      clearLiveSegments();
+      const started = await api.startSingleLink(job.url);
+      setProcessingJobId(started.id);
+      playSound('start');
+      setScreen('processing');
+      onRefresh();
+    } catch (err) {
+      playSound('error');
+      addToast({ type: 'error', title: humanizeError(String(err)) });
+    }
+  };
+
+  const handleDeleteJob = async (job: Job) => {
+    try {
+      await api.deleteJobs([job.id], true);
+      playSound('delete');
+      addToast({ type: 'success', title: 'Transcription removed' });
+      onRefresh();
+    } catch (err) {
+      addToast({ type: 'error', title: String(err) });
     }
   };
 
   return (
-    <div
-      className="p-6 max-w-5xl mx-auto space-y-8"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={handleDrop}
-    >
-      {/* Task-Focused Input Workspace (No decorative hero/gradients) */}
-      <section className="space-y-3 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-[24px] font-semibold text-primary tracking-tight">
-              Transcribe
-            </h1>
-            <p className="text-[13px] text-secondary mt-0.5">
-              Paste a YouTube or Instagram link, or press Ctrl+V anywhere. Multiple links open the Link Stack.
-            </p>
-          </div>
-          {stackItems.length > 0 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setStackOpen(true)}
-            >
-              <Layers className="w-4 h-4" />
-              Link stack ({stackItems.length})
+    <div className="mx-auto max-w-[920px] px-10 py-11 space-y-10">
+      {/* Primary Link Input Workspace */}
+      <section className="space-y-5">
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-[34px] font-semibold tracking-[-0.02em] text-primary leading-tight">
+            Transcribe a video
+          </h1>
+          {processingJobId && (
+            <Button variant="secondary" size="md" onClick={() => setScreen('processing')}>
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
+              <span>Transcribing now</span>
             </Button>
           )}
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSubmitText(input, 'paste');
-          }}
-          className="flex items-center gap-2 bg-surface border border-border-strong rounded-lg px-3 h-11 focus-within:border-accent transition-colors"
-        >
-          <ClipboardPaste className="w-4 h-4 text-muted shrink-0" />
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="https://youtube.com/watch?v=... or https://instagram.com/reel/..."
-            aria-label="Paste a YouTube or Instagram link"
-            className="flex-1 bg-transparent border-0 text-[13.5px] text-primary placeholder:text-muted focus:outline-none"
-          />
-          {input && (
+        <form onSubmit={handleTranscribe} className="space-y-2.5">
+          <div
+            className={`flex min-h-[58px] items-center gap-3 rounded-[12px] border bg-surface px-4 py-2 transition-colors duration-150 ${
+              detectedPlatform
+                ? 'border-accent/70'
+                : 'border-border focus-within:border-accent'
+            }`}
+          >
+            <div className="flex items-center gap-2 pr-1">
+              <PlatformIcon
+                platform="youtube"
+                size={18}
+                monochrome={detectedPlatform === 'instagram'}
+              />
+              <PlatformIcon
+                platform="instagram"
+                size={18}
+                monochrome={detectedPlatform === 'youtube'}
+              />
+            </div>
+
+            <input
+              id="home-link-input"
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Paste a video link"
+              aria-label="Paste a video link"
+              className="flex-1 bg-transparent text-[16.5px] font-normal text-primary placeholder:text-muted focus:outline-none"
+            />
+
             <button
               type="button"
-              onClick={() => setInput('')}
-              aria-label="Clear link input"
-              className="p-1 rounded text-muted hover:text-primary"
+              onClick={handlePaste}
+              title="Paste from clipboard"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3 text-[14px] font-medium text-secondary hover:bg-hover hover:text-primary transition-colors"
             >
-              <X className="w-3.5 h-3.5" />
+              <ClipboardPaste className="h-4 w-4" />
+              <span>Paste</span>
             </button>
+
+            {input.trim() && (
+              <button
+                type="button"
+                onClick={handleAddToQueue}
+                disabled={busy}
+                title="Add to queue"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3 text-[14px] font-medium text-secondary hover:bg-hover hover:text-primary transition-colors"
+              >
+                <ListPlus className="h-4 w-4" />
+                <span>Queue</span>
+              </button>
+            )}
+
+            <Button type="submit" variant="primary" size="md" disabled={busy || !input.trim()}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Transcribe'}
+            </Button>
+          </div>
+
+          {detectedPlatform && (
+            <div className="flex items-center gap-2 px-1 text-[13.5px] text-secondary animate-view-enter">
+              <PlatformIcon platform={detectedPlatform} size={14} />
+              <span>{platformLabel(detectedPlatform)} link detected — ready to transcribe</span>
+            </div>
           )}
-          {previewLink?.valid && previewLink.platform && (
-            <PlatformChip platform={previewLink.platform} />
-          )}
-          <Button type="submit" loading={submitting} size="md">
-            Transcribe
-          </Button>
         </form>
       </section>
 
-      {/* Flat List of Recent Jobs */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between border-b border-border pb-2">
-          <h2 className="text-[15px] font-semibold text-primary">Recent</h2>
-          {recentJobs.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setScreen('library')}>
-              Open library
-            </Button>
-          )}
-        </div>
-
-        {recentJobs.length === 0 ? (
-          <EmptyState
-            icon={<ClipboardPaste className="w-5 h-5" />}
-            title="No transcripts yet"
-            body="Paste a YouTube or Instagram link above to create your first local transcript."
-          />
-        ) : (
-          <div className="divide-y divide-border border border-border rounded-lg bg-surface overflow-hidden">
-            {recentJobs.slice(0, 8).map((job) => (
-              <button
-                key={job.id}
-                type="button"
-                onClick={() => {
-                  setActiveJobId(job.id);
-                  setScreen('job');
+      {/* Queued Links */}
+      {stackItems.length > 0 && (
+        <section className="rounded-[10px] border border-border bg-surface p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[17px] font-semibold text-primary">
+              Up next ({stackItems.length})
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={async () => {
+                  await api.clearStack();
+                  playSound('delete');
+                  onRefresh();
                 }}
-                className="w-full px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-hover transition-colors"
               >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="text-[14px] font-medium text-primary truncate devanagari">
-                    {job.title}
-                  </div>
-                  <div className="flex items-center gap-3 text-[12px] text-muted">
-                    <PlatformChip
-                      platform={job.platform === 'instagram' ? 'instagram' : 'youtube'}
-                    />
-                    <span className="tabular-nums">
-                      {new Date(job.created_at).toLocaleDateString()}
-                    </span>
-                    {job.status === 'failed' && job.error_message && (
-                      <span className="text-danger truncate max-w-xs">
-                        {job.error_message}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                Clear
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleProcessAll} disabled={busy}>
+                <Play className="h-3.5 w-3.5" />
+                <span>Transcribe all</span>
+              </Button>
+            </div>
+          </div>
 
-                <div className="flex items-center gap-4 shrink-0">
-                  <AvatarStack
-                    names={Array.from({ length: Math.max(1, job.speaker_count) }, (_, i) =>
-                      String.fromCharCode(65 + i)
-                    )}
-                  />
-                  <span className="inline-flex items-center gap-1 text-[12px] text-secondary tabular-nums w-14 justify-end">
-                    <Clock className="w-3.5 h-3.5 text-muted" />
-                    {Math.round(job.duration_seconds / 60)}m
-                  </span>
-                  <Chip
-                    tone={
-                      job.status === 'done'
-                        ? 'success'
-                        : job.status === 'failed'
-                        ? 'danger'
-                        : 'warning'
-                    }
+          <div className="divide-y divide-border">
+            {stackItems.map((item, idx) => (
+              <div key={item.id} className="flex items-center gap-3 py-3">
+                <PlatformIcon platform={item.platform} size={17} />
+                <div className="flex-1 min-w-0">
+                  <div className="truncate text-[15px] font-medium text-primary">
+                    {item.title?.trim() || `${platformLabel(item.platform)} video`}
+                  </div>
+                  <div className="truncate text-[13px] text-muted">{item.url}</div>
+                </div>
+                {idx > 0 && (
+                  <button
+                    type="button"
+                    title="Move to front"
+                    onClick={async () => {
+                      await api.moveStackItemToFront(item.id);
+                      onRefresh();
+                    }}
+                    className="rounded-[6px] p-1.5 text-muted hover:bg-hover hover:text-primary transition-colors"
                   >
-                    {job.status}
-                  </Chip>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Right-Side Link Stack Drawer */}
-      <SideSheet
-        open={stackOpen}
-        onOpenChange={setStackOpen}
-        title={`Link Stack (${stackItems.length})`}
-        footer={
-          <div className="flex items-center justify-between gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={async () => {
-                await api.clearStack();
-                onRefresh();
-                setStackOpen(false);
-              }}
-            >
-              <Trash2 className="w-4 h-4" />
-              Clear
-            </Button>
-            <Button
-              size="md"
-              disabled={stackItems.filter((i) => i.status !== 'invalid').length === 0}
-              onClick={handleProcessAll}
-            >
-              <Play className="w-4 h-4" />
-              Process all ({stackItems.filter((i) => i.status !== 'invalid').length})
-            </Button>
-          </div>
-        }
-      >
-        {stackItems.length === 0 ? (
-          <p className="text-[13px] text-muted text-center py-8">
-            Link Stack is empty. Paste multiple links to queue them here.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {stackItems.map((item) => (
-              <div
-                key={item.id}
-                className="p-3 rounded-lg bg-canvas border border-border space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  {item.status === 'invalid' ? (
-                    <Chip tone="danger">
-                      <AlertTriangle className="w-3 h-3" />
-                      Invalid
-                    </Chip>
-                  ) : (
-                    <PlatformChip
-                      platform={item.platform === 'instagram' ? 'instagram' : 'youtube'}
-                    />
-                  )}
-                  <div className="flex items-center gap-1">
-                    {item.status !== 'invalid' && (
-                      <button
-                        type="button"
-                        title="Move to front"
-                        aria-label="Move to front"
-                        onClick={async () => {
-                          await api.moveStackItemToFront(item.id);
-                          onRefresh();
-                        }}
-                        className="p-1 rounded text-muted hover:text-primary hover:bg-hover"
-                      >
-                        <ArrowUpToLine className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      title="Remove from stack"
-                      aria-label="Remove from stack"
-                      onClick={async () => {
-                        await api.removeStackItem(item.id);
-                        onRefresh();
-                      }}
-                      className="p-1 rounded text-muted hover:text-danger hover:bg-hover"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="text-[13px] font-medium text-primary truncate font-mono">
-                  {item.title || item.canonical_id || item.url}
-                </div>
-
-                {item.error_message && (
-                  <p className="text-[12px] text-danger">{item.error_message}</p>
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
                 )}
-                {item.status === 'duplicate' && (
-                  <p className="text-[12px] text-warning">
-                    Already in Library. Will process again if kept.
-                  </p>
-                )}
+                <button
+                  type="button"
+                  title="Remove from queue"
+                  onClick={async () => {
+                    await api.removeStackItem(item.id);
+                    playSound('delete');
+                    onRefresh();
+                  }}
+                  className="rounded-[6px] p-1.5 text-muted hover:bg-hover hover:text-danger transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             ))}
           </div>
-        )}
-      </SideSheet>
+        </section>
+      )}
+
+      {/* Empty Workspace Composition (no giant bordered card!) OR Populated Recent List */}
+      {completedJobs.length === 0 ? (
+        <section className="flex flex-col items-center justify-center py-12 text-center">
+          <CharacterIllustration
+            variant={0}
+            mood={detectedPlatform ? 'ready' : 'curious'}
+            size={128}
+            label="Transcribo character waiting for a video link"
+          />
+          <p className="mt-4 font-hand text-[28px] leading-snug text-primary">
+            {detectedPlatform
+              ? `Ready when you are!`
+              : `Drop a link above and I'll write it down.`}
+          </p>
+          <p className="mt-1 text-[14.5px] text-secondary">
+            Supports YouTube and Instagram videos, saved privately on your computer.
+          </p>
+        </section>
+      ) : (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[20px] font-semibold text-primary">Recent</h2>
+            {jobs.length > 8 && (
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('nav');
+                  setScreen('library');
+                }}
+                className="text-[14px] font-medium text-accent hover:text-accent-hover transition-colors"
+              >
+                View all in Library
+              </button>
+            )}
+          </div>
+
+          <div className="divide-y divide-border rounded-[10px] border border-border bg-surface">
+            {completedJobs.map((job) => {
+              const title = formatCleanTitle(job);
+              const duration = formatDuration(job.duration_seconds);
+              const date = formatReadableDate(job.created_at);
+              return (
+                <div
+                  key={job.id}
+                  onClick={() => {
+                    playSound('nav');
+                    setActiveJobId(job.id);
+                    setScreen('job');
+                  }}
+                  className="group flex cursor-pointer items-center gap-4 px-4 py-3.5 hover:bg-hover transition-colors duration-100 first:rounded-t-[10px] last:rounded-b-[10px]"
+                >
+                  <MediaThumbnail job={job} size="md" />
+                  <div className="flex-1 min-w-0">
+                    <div className="truncate text-[16.5px] font-medium text-primary leading-snug">
+                      {title}
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-[13.5px] text-secondary">
+                      <PlatformIcon platform={job.platform} size={14} />
+                      <span>{platformLabel(job.platform)}</span>
+                      {duration !== '—' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{duration}</span>
+                        </>
+                      )}
+                      {date && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{date}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <DropdownMenu
+                    ariaLabel={`Actions for ${title}`}
+                    actions={[
+                      {
+                        label: 'Open transcript',
+                        onClick: () => {
+                          setActiveJobId(job.id);
+                          setScreen('job');
+                        },
+                      },
+                      {
+                        label: 'Copy transcript',
+                        icon: <Copy className="h-3.5 w-3.5" />,
+                        onClick: () => void handleCopyTranscript(job),
+                      },
+                      {
+                        label: 'Open original video',
+                        icon: <ExternalLink className="h-3.5 w-3.5" />,
+                        onClick: () => void api.openExternalUrl(job.url),
+                      },
+                      {
+                        label: 'Open folder',
+                        icon: <FolderOpen className="h-3.5 w-3.5" />,
+                        disabled: !job.folder_path,
+                        onClick: () => void api.openJobFolder(job.folder_path),
+                      },
+                      {
+                        label: 'Delete',
+                        icon: <Trash2 className="h-3.5 w-3.5" />,
+                        destructive: true,
+                        separatorBefore: true,
+                        onClick: () => setDeleteTarget(job),
+                      },
+                    ]}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Restrained Failed Activity Disclosure */}
+      {failedJobs.length > 0 && (
+        <section className="pt-1">
+          <button
+            type="button"
+            onClick={() => setFailedOpen((v) => !v)}
+            className="inline-flex items-center gap-2 text-[14px] font-medium text-secondary hover:text-primary transition-colors"
+          >
+            {failedOpen ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+            <span>{failedJobs.length} incomplete</span>
+          </button>
+
+          {failedOpen && (
+            <div className="mt-2.5 divide-y divide-border rounded-[10px] border border-border bg-surface">
+              {failedJobs.map((job) => (
+                <div key={job.id} className="flex items-center gap-3.5 px-4 py-3.5">
+                  <CharacterIllustration variant={4} mood="oops" size={42} />
+                  <div className="flex-1 min-w-0">
+                    <div className="truncate text-[15.5px] font-medium text-primary">
+                      {formatCleanTitle(job)}
+                    </div>
+                    <div className="mt-0.5 text-[13.5px] text-secondary">
+                      {humanizeError(job.error_message)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button variant="ghost" size="sm" onClick={() => setScreen('help')}>
+                      View details
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => void handleRetryJob(job)}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Retry</span>
+                    </Button>
+                    <button
+                      type="button"
+                      title="Delete"
+                      aria-label="Delete failed item"
+                      onClick={() => void handleDeleteJob(job)}
+                      className="rounded-[6px] p-1.5 text-muted hover:bg-hover hover:text-danger transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete transcription?"
+        description={
+          deleteTarget
+            ? `"${formatCleanTitle(deleteTarget)}" and its saved transcript files will be removed.`
+            : ''
+        }
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) void handleDeleteJob(deleteTarget);
+        }}
+      />
     </div>
   );
 }

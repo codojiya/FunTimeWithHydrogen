@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" fill="none">
+  <rect x="2" y="4" width="40" height="40" rx="10" fill="#A8B8F5"/>
+  <path d="M11 13.5C11 11.8431 12.3431 10.5 14 10.5H30C31.6569 10.5 33 11.8431 33 13.5V27.5C33 29.1569 31.6569 30.5 30 30.5H17.5L12.2 35.8C11.5 36.5 11 36.1 11 35.1V13.5Z" fill="#17181A"/>
+  <rect x="15.5" y="16.5" width="13.5" height="2.8" rx="1.4" fill="#A8B8F5"/>
+  <rect x="15.5" y="21.5" width="9" height="2.8" rx="1.4" fill="#A8B8F5"/>
+  <text x="54" y="31" fill="#F2F2F3" font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.6">Transcribo</text>
+</svg>

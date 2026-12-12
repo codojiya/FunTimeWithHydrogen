@@ -45,3 +45,14 @@ cookies.txt
 *.pem
 *.key
 ipc.json
+
+# Private development & audit documents (kept locally, excluded from public repo)
+AGENTS.md
+ENGINEERING.md
+DESIGN.md
+PRODUCTION_AUDIT.md
+RUNTIME_AUDIT.md
+RELEASE_READINESS.md
+STABILITY_AUDIT.md
+ISSUES-AND-FIXES.md
+video-transcriber-prompt-pack/

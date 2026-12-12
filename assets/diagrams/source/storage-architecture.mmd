@@ -1,0 +1,7 @@
+flowchart TB
+    AppData[%APPDATA%/VideoTranscriber] --> DB[transcriber.db + WAL/SHM]
+    AppData --> Logs[logs/app.jsonl 2MB Rotating]
+    AppData --> Runtime[runtime/ffmpeg]
+    AppData --> IPC[ipc.json]
+    UserOut[User Output Folder] --> Jobs[Per-Job Transcripts & Media]
+    UserModels[User Models Folder] --> Weights[Whisper & Pyannote Weights]

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="310" viewBox="0 0 880 310" role="img" aria-label="Event-Driven IPC Architecture">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A8B8F5"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#858891"/>
+    </marker>
+  </defs>
+  <rect width="880" height="310" rx="12" fill="#17181A" stroke="#34373F" stroke-width="1"/>
+  <text x="24" y="34" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="700">Event-Driven IPC Architecture</text>
+  <rect x="30" y="105" width="195" height="72" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="127.5" y="137.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Python / Downloads / IPC</text>
+  <text x="127.5" y="155.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">JSONL Stdout &amp; Streams</text>  <rect x="285" y="105" width="225" height="72" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="397.5" y="137.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Rust Event Emitter</text>
+  <text x="397.5" y="155.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Tauri AppHandle::emit</text>  <rect x="590" y="60" width="260" height="48" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="720.0" y="80.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">job-progress / job-segment</text>
+  <text x="720.0" y="98.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Live Stage &amp; Transcript</text>  <rect x="590" y="122" width="260" height="48" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="720.0" y="142.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">job-done / failed / warning</text>
+  <text x="720.0" y="160.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Terminal State &amp; CPU Notice</text>  <rect x="590" y="184" width="260" height="48" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="720.0" y="204.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">model-download-progress</text>
+  <text x="720.0" y="222.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Live Speed &amp; Progress</text>  <rect x="590" y="246" width="260" height="48" rx="8" fill="#222428" stroke="#34373F" stroke-width="1.2"/>
+  <text x="720.0" y="266.0" text-anchor="middle" fill="#F2F2F3" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">external-link / clipboard-link</text>
+  <text x="720.0" y="284.0" text-anchor="middle" fill="#B4B6BD" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="11.5">Extension &amp; Clipboard Queue</text>  <line x1="225" y1="141" x2="285" y2="141" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>  <line x1="510" y1="126" x2="590" y2="84" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>  <line x1="510" y1="138" x2="590" y2="146" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>  <line x1="510" y1="150" x2="590" y2="208" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>  <line x1="510" y1="162" x2="590" y2="270" stroke="#A8B8F5" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>
